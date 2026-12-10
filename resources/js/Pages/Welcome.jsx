@@ -1,5 +1,49 @@
-﻿import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Head } from '@inertiajs/react';
+import { assetUrl } from '../utils/assetUrl';
+
+function normalizeWaPhone(raw) {
+  let clean = String(raw || '').replace(/[^0-9]/g, '');
+  if (clean.startsWith('0')) {
+    clean = '62' + clean.slice(1);
+  }
+  return clean;
+}
+
+function getArtisanCallName(name) {
+  const parts = String(name || '').trim().split(/\s+/);
+  if (parts.length >= 2) {
+    return `${parts[0]} ${parts[parts.length - 1]}`;
+  }
+  return parts[0] || 'Pengrajin';
+}
+
+const DOC_CHAPTERS = [
+  {
+    title: '1. Teknik Langka Putaran Miring 35° (Tilted Wheel)',
+    caption: 'Diciptakan Ki Depok abad ke-15: pengrajin duduk bersimpuh ergonomis membentuk lempung tanpa mencederai punggung bawah.',
+    image: 'images/hero_putaran_miring.jpg',
+    tag: 'Warisan Budaya Takbenda (WBTb)',
+  },
+  {
+    title: '2. Reduksi Asap Daun Munggur (Black Pottery Food-Grade)',
+    caption: 'Pembakaran tertutup asap daun munggur pada suhu 800°C menghasilkan kilau hitam alami 100% bebas timbal kimia.',
+    image: 'images/story_daun_munggur.jpg',
+    tag: '100% Bebas Timbal',
+  },
+  {
+    title: '3. Mekanika Hidrolik Kendi Maling Paseban',
+    caption: 'Diisi terbalik lewat rongga dasar kerucut lalu air terkunci rapat secara hidrostatis saat kendi ditegakkan kembali.',
+    image: 'images/story_kendi_maling.jpg',
+    tag: 'Ikon Etnosains Melikan',
+  },
+  {
+    title: '4. Napak Tilas Sunan Pandanaran & Ki Depok',
+    caption: 'Sejak abad ke-15 warga 3 dusun di Desa Melikan & Paseban menjaga kemandirian kriya tanah liat turun-temurun.',
+    image: 'images/story_sunan_pandanaran.jpg',
+    tag: '258 KK Pengrajin Aktif',
+  },
+];
 
 // ==========================================
 // 29 PRODUK LENGKAP SENTRA GERABAH MELIKAN (SETIAP GAMBAR BERBEDA & UNIK)
@@ -788,10 +832,12 @@ export default function Welcome() {
 
   // Modals & Drawers
   const [videoModalOpen, setVideoModalOpen] = useState(false);
+  const [docChapterIdx, setDocChapterIdx] = useState(0);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [showFieldPhoto, setShowFieldPhoto] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
+  const toastTimerRef = useRef(null);
 
   // Cart State
   const [cartItems, setCartItems] = useState([
@@ -839,10 +885,47 @@ export default function Welcome() {
   const [bookPhone, setBookPhone] = useState('');
   const [bookPkg, setBookPkg] = useState('maestro');
   const [bookQty, setBookQty] = useState(20);
+  const [bookDate, setBookDate] = useState('');
+  const [bookError, setBookError] = useState('');
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key !== 'Escape') return;
+      if (selectedProduct) {
+        setSelectedProduct(null);
+        setShowFieldPhoto(false);
+      } else if (videoModalOpen) {
+        setVideoModalOpen(false);
+      } else if (isCartOpen) {
+        setIsCartOpen(false);
+      } else if (isMobileMenuOpen) {
+        setIsMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedProduct, videoModalOpen, isCartOpen, isMobileMenuOpen]);
+
+  useEffect(() => {
+    if (selectedProduct || videoModalOpen || isCartOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [selectedProduct, videoModalOpen, isCartOpen]);
 
   const triggerToast = (msg) => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+    toastTimerRef.current = setTimeout(() => {
+      setToastMessage(null);
+      toastTimerRef.current = null;
+    }, 3200);
   };
 
   const handleAddToCart = (item) => {
@@ -881,6 +964,16 @@ export default function Welcome() {
     );
   };
 
+  const removeFromCart = (id) => {
+    setCartItems((prev) => prev.filter((item) => item.id !== id));
+    triggerToast('Produk dihapus dari keranjang.');
+  };
+
+  const clearCart = () => {
+    setCartItems([]);
+    triggerToast('Keranjang belanja dikosongkan.');
+  };
+
   const cartSubtotal = useMemo(
     () => cartItems.reduce((acc, i) => acc + i.price * i.qty, 0),
     [cartItems]
@@ -904,6 +997,12 @@ export default function Welcome() {
     return getAvailableCouriers(realDistanceKm);
   }, [realDistanceKm]);
 
+  useEffect(() => {
+    if (availableCouriers.length > 0 && !availableCouriers.some((c) => c.id === selectedCourierId)) {
+      setSelectedCourierId(availableCouriers[0].id);
+    }
+  }, [availableCouriers, selectedCourierId]);
+
   const selectedCourier = useMemo(() => {
     return (
       availableCouriers.find((c) => c.id === selectedCourierId) ||
@@ -926,11 +1025,13 @@ export default function Welcome() {
     }
 
     if (presetId === 'custom') {
-      const latVal = parseFloat(customLat) || -7.7472;
-      const lonVal = parseFloat(customLon) || 110.5847;
+      const parsedLat = Number(customLat);
+      const parsedLon = Number(customLon);
+      const validLat = customLat.trim() !== '' && Number.isFinite(parsedLat) && parsedLat >= -90 && parsedLat <= 90;
+      const validLon = customLon.trim() !== '' && Number.isFinite(parsedLon) && parsedLon >= -180 && parsedLon <= 180;
       setUserCoords({
-        lat: latVal,
-        lon: lonVal,
+        lat: validLat ? parsedLat : MELIKAN_COORDS.lat,
+        lon: validLon ? parsedLon : MELIKAN_COORDS.lon,
         label: customLabel || 'Alamat / Koordinat Kustom',
         isGps: false,
         accuracy: null,
@@ -955,9 +1056,11 @@ export default function Welcome() {
   const handleCustomCoordsChange = (latStr, lonStr) => {
     setCustomLat(latStr);
     setCustomLon(lonStr);
-    const parsedLat = parseFloat(latStr);
-    const parsedLon = parseFloat(lonStr);
-    if (!isNaN(parsedLat) && !isNaN(parsedLon)) {
+    const parsedLat = Number(latStr);
+    const parsedLon = Number(lonStr);
+    const validLat = latStr.trim() !== '' && Number.isFinite(parsedLat) && parsedLat >= -90 && parsedLat <= 90;
+    const validLon = lonStr.trim() !== '' && Number.isFinite(parsedLon) && parsedLon >= -180 && parsedLon <= 180;
+    if (validLat && validLon) {
       setUserCoords({
         lat: parsedLat,
         lon: parsedLon,
@@ -1033,25 +1136,31 @@ export default function Welcome() {
     return ARTISANS.find((a) => a.id === selectedArtisanId) || ARTISANS[0];
   }, [selectedArtisanId]);
 
+  const normalizedCustomPhone = useMemo(
+    () => normalizeWaPhone(customArtisanPhone),
+    [customArtisanPhone]
+  );
+  const isCustomPhoneValid = !isCustomPhoneMode || normalizedCustomPhone.length >= 9;
+
   // Active Target Phone Number
   const activeTargetPhone = useMemo(() => {
-    if (isCustomPhoneMode && customArtisanPhone) {
-      return customArtisanPhone.replace(/[^0-9]/g, '');
+    if (isCustomPhoneMode) {
+      return isCustomPhoneValid ? normalizedCustomPhone : '';
     }
-    return currentTargetArtisan.phone;
-  }, [isCustomPhoneMode, customArtisanPhone, currentTargetArtisan]);
+    return normalizeWaPhone(currentTargetArtisan.phone);
+  }, [isCustomPhoneMode, isCustomPhoneValid, normalizedCustomPhone, currentTargetArtisan]);
 
   // Order Text Format for WhatsApp (Lengkap dengan Koordinat GPS & Rute Google Maps)
   const checkoutMessage = useMemo(() => {
     const list = cartItems
       .map((i) => `• ${i.name} (${i.qty}x) = Rp ${(i.price * i.qty).toLocaleString('id-ID')} [Pembuat: ${i.artisan}]`)
       .join('\n');
-    
+
     const targetGreeting = isCustomPhoneMode
       ? 'Halo Pengrajin / Admin Sentra Gerabah Melikan!'
       : `Halo ${currentTargetArtisan.name} (${currentTargetArtisan.workshop})!`;
 
-    const mapsRouteUrl = userCoords.lat && userCoords.lon
+    const mapsRouteUrl = userCoords.lat != null && userCoords.lon != null
       ? `https://www.google.com/maps/dir/${MELIKAN_COORDS.lat},${MELIKAN_COORDS.lon}/${userCoords.lat},${userCoords.lon}`
       : 'https://maps.google.com/?q=Melikan+Klaten';
 
@@ -1082,14 +1191,10 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
   }, [cartItems, cartSubtotal, crateFee, shippingFee, grandTotal, isCustomPhoneMode, currentTargetArtisan, userCoords, realDistanceKm, selectedCourier]);
 
   const checkoutWaLink = useMemo(() => {
-    let clean = (activeTargetPhone || '').replace(/[^0-9]/g, '');
-    if (clean.startsWith('0')) {
-      clean = '62' + clean.slice(1);
+    if (!activeTargetPhone || activeTargetPhone.length < 9) {
+      return `https://api.whatsapp.com/send?text=${encodeURIComponent(checkoutMessage)}`;
     }
-    if (clean && clean.length >= 9) {
-      return `https://api.whatsapp.com/send?phone=${clean}&text=${encodeURIComponent(checkoutMessage)}`;
-    }
-    return `https://api.whatsapp.com/send?text=${encodeURIComponent(checkoutMessage)}`;
+    return `https://api.whatsapp.com/send?phone=${activeTargetPhone}&text=${encodeURIComponent(checkoutMessage)}`;
   }, [activeTargetPhone, checkoutMessage]);
 
   const copyOrderToClipboard = () => {
@@ -1106,14 +1211,20 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
 
   const handleWorkshopSubmit = (e) => {
     e.preventDefault();
-    if (!bookName || !bookPhone) {
-      alert('Mohon isi nama dan nomor WhatsApp');
+    const cleanPhone = normalizeWaPhone(bookPhone);
+    if (!bookName.trim() || cleanPhone.length < 9) {
+      setBookError('Mohon lengkapi nama pemesan/instansi dan nomor WhatsApp aktif (minimal 9 digit).');
+      triggerToast('Mohon lengkapi data reservasi dengan benar.');
       return;
     }
+    setBookError('');
+    const safeQty = Math.max(1, parseInt(bookQty, 10) || 1);
     const pkg = WORKSHOPS.find((p) => p.id === bookPkg) || WORKSHOPS[0];
-    const total = pkg.price * bookQty;
-    const msg = `Halo Pengelola Eduwisata Sentra Melikan!\n\nSaya ingin reservasi workshop:\n• Nama: ${bookName}\n• WhatsApp: ${bookPhone}\n• Paket: ${pkg.title}\n• Jumlah Peserta: ${bookQty} Orang\n• Estimasi Total: Rp ${total.toLocaleString('id-ID')}\n\nMohon informasi ketersediaan jadwal. Terima kasih!`;
-    window.open(`https://api.whatsapp.com/send?phone=6281234567890&text=${encodeURIComponent(msg)}`, '_blank');
+    const total = pkg.price * safeQty;
+    const dateLine = bookDate ? `\n• Rencana Tanggal: ${bookDate}` : '';
+    const msg = `Halo Pengelola Eduwisata Sentra Melikan!\n\nSaya ingin reservasi workshop:\n• Nama: ${bookName.trim()}\n• WhatsApp: +${cleanPhone}\n• Paket: ${pkg.title}\n• Jumlah Peserta: ${safeQty} Orang${dateLine}\n• Estimasi Total: Rp ${total.toLocaleString('id-ID')}\n\nMohon informasi ketersediaan jadwal. Terima kasih!`;
+    window.open(`https://api.whatsapp.com/send?phone=6281234567890&text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+    triggerToast('Draf reservasi siap dikirim ke WhatsApp Paguyuban!');
   };
 
   const filteredProducts = useMemo(() => {
@@ -1144,57 +1255,58 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
   };
 
   const NAV_ITEMS = [
-    { id: 'beranda', label: 'Beranda', icon: '🏛️', desc: 'Pusat sentra & ringkasan' },
-    { id: 'katalog', label: 'E-Katalog Kriya', badge: '29 Produk', icon: '🏺', desc: 'Koleksi lengkap 29 kriya otentik' },
-    { id: 'pengrajin', label: 'Profil Pengrajin', badge: 'Warga', icon: '👨‍🎨', desc: 'Profil maestro & karyanya' },
-    { id: 'edukasi', label: 'Wisata Edukasi', icon: '🎓', desc: 'Workshop putaran miring 35°' },
-    { id: 'b2b', label: 'Kemitraan B2B', icon: '🏢', desc: 'Katalog grosir hotel & restoran' },
-    { id: 'warisan', label: 'Ensiklopedia 35°', icon: '📜', desc: 'Etnosains & sejarah Ki Depok' },
+    { id: 'beranda', label: 'Beranda', lgLabel: 'Beranda', icon: '🏛️', desc: 'Pusat sentra & ringkasan' },
+    { id: 'katalog', label: 'E-Katalog Kriya', lgLabel: 'E-Katalog', badge: `${PRODUCTS.length}`, icon: '🏺', desc: `Koleksi lengkap ${PRODUCTS.length} kriya otentik` },
+    { id: 'pengrajin', label: 'Profil Pengrajin', lgLabel: 'Pengrajin', badge: `${ARTISANS.length}`, icon: '👨‍🎨', desc: 'Profil maestro & karyanya' },
+    { id: 'edukasi', label: 'Wisata Edukasi', lgLabel: 'Wisata Edukasi', icon: '🎓', desc: 'Workshop putaran miring 35°' },
+    { id: 'b2b', label: 'Kemitraan B2B', lgLabel: 'Kemitraan B2B', icon: '🏢', desc: 'Katalog grosir hotel & restoran' },
+    { id: 'warisan', label: 'Ensiklopedia 35°', lgLabel: 'Ensiklopedia 35°', icon: '📜', desc: 'Etnosains & sejarah Ki Depok' },
   ];
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-stone-900 font-sans antialiased flex flex-col selection:bg-[#963824] selection:text-white">
-      <Head title="Sentra Gerabah Melikan Wedi Klaten - Tim PkM UBSI Hibah BIPEMAS 2026" />
+      <Head title="Sentra Gerabah Melikan & Paseban | Kriya Warisan PkM BIPEMAS 2026" />
 
       {/* ========================================================
-          1. HEADER (CLEAN PORCELAIN, ULTRA-RESPONSIVE ACROSS ALL DEVICES)
+          1. HEADER (CLEAN PORCELAIN, ZERO OVERFLOW ACROSS 320px–1920px)
       ======================================================== */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-stone-200 shadow-xs">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-14 sm:h-16">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-stone-200 shadow-sm">
+        <div className="max-w-7xl mx-auto px-2.5 min-[380px]:px-4 sm:px-6 lg:px-6 xl:px-8">
+          <div className="flex items-center justify-between gap-2 xl:gap-3 h-14 sm:h-16">
             
             {/* Official Logo Branding */}
             <div
               onClick={() => selectTab('beranda')}
-              className="flex items-center gap-2 sm:gap-2.5 cursor-pointer select-none group shrink-0"
+              className="flex items-center gap-2 cursor-pointer select-none group shrink-0"
             >
               <img
-                src="images/logo-melikan.png"
+                src={assetUrl('images/logo-melikan.png')}
                 alt="Logo Sentra Melikan Gerabah Klaten"
-                className="h-8 sm:h-9 w-auto object-contain transition-transform group-hover:scale-105"
+                className="h-6 min-[380px]:h-7 sm:h-9 w-auto object-contain transition-transform group-hover:scale-105"
               />
-              <span className="hidden min-[480px]:inline-block text-[10px] font-bold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded border border-amber-200">
+              <span className="hidden min-[540px]:inline-block lg:hidden xl:inline-block whitespace-nowrap text-[10px] font-bold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded border border-amber-200">
                 Tim PkM UBSI 2026
               </span>
             </div>
 
             {/* Desktop Navigation Tabs (>= 1024px) */}
-            <nav className="hidden lg:flex items-center gap-1">
+            <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1 shrink-0">
               {NAV_ITEMS.map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
                   <button
                     key={tab.id}
                     onClick={() => selectTab(tab.id)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    className={`whitespace-nowrap shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1 ${
                       isActive
-                        ? 'bg-stone-900 text-white shadow-xs'
+                        ? 'bg-stone-900 text-white shadow-sm'
                         : 'text-stone-600 hover:text-stone-950 hover:bg-stone-100'
                     }`}
                   >
-                    {tab.label}
+                    <span className="2xl:hidden">{tab.lgLabel}</span>
+                    <span className="hidden 2xl:inline">{tab.label}</span>
                     {tab.badge && (
-                      <span className={`ml-1.5 text-[9px] px-1.5 py-0.2 rounded-full font-bold ${
+                      <span className={`text-[9px] px-1.5 py-0.5 leading-none rounded-full font-bold ${
                         isActive ? 'bg-amber-400 text-stone-900' : 'bg-stone-200 text-stone-700'
                       }`}>
                         {tab.badge}
@@ -1206,17 +1318,17 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
             </nav>
 
             {/* Quick Action Buttons */}
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="flex items-center gap-1 min-[380px]:gap-1.5 sm:gap-2 shrink-0">
               {/* Cart Button */}
               <button
                 onClick={() => setIsCartOpen(true)}
-                className="bg-white hover:bg-stone-50 text-stone-800 text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-lg border border-stone-300 transition-all flex items-center gap-1.5 shadow-xs touch-manipulation"
+                className="bg-white hover:bg-stone-50 text-stone-800 text-[11px] min-[380px]:text-xs font-semibold px-2 min-[380px]:px-2.5 sm:px-3 py-1.5 rounded-lg border border-stone-300 transition-all flex items-center gap-1 min-[380px]:gap-1.5 shadow-sm touch-manipulation whitespace-nowrap shrink-0"
                 aria-label="Keranjang Belanja"
               >
                 <span className="text-sm">🛒</span>
-                <span className="hidden sm:inline">Keranjang</span>
+                <span className="hidden sm:inline lg:hidden xl:inline">Keranjang</span>
                 {totalItemsCount > 0 && (
-                  <span className="bg-[#963824] text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full">
+                  <span className="bg-[#963824] text-white text-[10px] font-bold px-1.5 py-0.5 leading-none rounded-full">
                     {totalItemsCount}
                   </span>
                 )}
@@ -1231,18 +1343,19 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                     document.getElementById('booking-section')?.scrollIntoView({ behavior: 'smooth' });
                   }, 100);
                 }}
-                className="bg-[#963824] hover:bg-[#7D2E1D] text-white text-xs font-semibold px-2.5 sm:px-3.5 py-1.5 rounded-lg transition-all shadow-xs flex items-center gap-1 touch-manipulation"
+                className="bg-[#963824] hover:bg-[#7D2E1D] text-white text-[11px] min-[380px]:text-xs font-semibold px-2 min-[380px]:px-3 py-1.5 rounded-lg transition-all shadow-sm flex items-center gap-1 touch-manipulation whitespace-nowrap shrink-0"
               >
                 <span>Reservasi</span>
-                <span className="hidden sm:inline">Workshop</span>
+                <span className="hidden 2xl:inline">Workshop</span>
                 <span className="text-xs">→</span>
               </button>
 
               {/* Mobile Menu Hamburger Toggle (< 1024px) */}
               <button
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="lg:hidden w-8 h-8 flex items-center justify-center rounded-lg border border-stone-200 text-stone-700 hover:bg-stone-100 transition-colors touch-manipulation ml-0.5"
+                className="lg:hidden w-8 h-8 flex items-center justify-center rounded-lg border border-stone-200 text-stone-700 hover:bg-stone-100 transition-colors touch-manipulation shrink-0"
                 aria-label="Buka Menu Navigasi"
+                aria-expanded={isMobileMenuOpen}
               >
                 <span className="text-base font-bold leading-none">
                   {isMobileMenuOpen ? '✕' : '☰'}
@@ -1259,9 +1372,9 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                 <button
                   key={tab.id}
                   onClick={() => selectTab(tab.id)}
-                  className={`whitespace-nowrap px-3 py-1.5 rounded-md text-xs font-semibold transition-all shrink-0 touch-manipulation flex items-center gap-1 ${
+                  className={`whitespace-nowrap px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold transition-all shrink-0 touch-manipulation flex items-center gap-1.5 ${
                     isActive
-                      ? 'bg-stone-900 text-white shadow-xs'
+                      ? 'bg-stone-900 text-white shadow-sm'
                       : 'bg-stone-50 text-stone-700 hover:bg-stone-100 border border-stone-200/80'
                   }`}
                 >
@@ -1275,11 +1388,11 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
 
         {/* Mobile Full Navigation Drawer Dropdown */}
         {isMobileMenuOpen && (
-          <div className="lg:hidden border-t border-stone-200 bg-white/98 backdrop-blur-lg px-4 py-3 shadow-lg animate-fadeIn">
+          <div className="lg:hidden border-t border-stone-200 bg-white/[0.98] backdrop-blur-lg px-4 py-3 shadow-lg animate-fadeIn max-h-[calc(100dvh-7rem)] overflow-y-auto">
             <p className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-2">
               Navigasi Platform Sentra Melikan & Paseban
             </p>
-            <div className="grid grid-cols-1 gap-1.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
               {NAV_ITEMS.map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
@@ -1290,23 +1403,23 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                       isActive ? 'bg-stone-900 text-white' : 'hover:bg-stone-100 text-stone-800'
                     }`}
                   >
-                    <div className="flex items-center gap-2.5">
-                      <span className="text-base">{tab.icon}</span>
-                      <div>
-                        <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="text-base shrink-0">{tab.icon}</span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <p className="text-xs font-bold">{tab.label}</p>
                           {tab.badge && (
-                            <span className="text-[9px] font-bold bg-[#963824] text-white px-1.5 py-0.2 rounded">
+                            <span className="text-[9px] font-bold bg-[#963824] text-white px-1.5 py-0.5 leading-none rounded whitespace-nowrap">
                               {tab.badge}
                             </span>
                           )}
                         </div>
-                        <p className={`text-[10px] ${isActive ? 'text-stone-300' : 'text-stone-500'}`}>
+                        <p className={`text-[10px] truncate ${isActive ? 'text-stone-300' : 'text-stone-500'}`}>
                           {tab.desc}
                         </p>
                       </div>
                     </div>
-                    <span className="text-xs font-bold opacity-60">→</span>
+                    <span className="text-xs font-bold opacity-60 shrink-0">→</span>
                   </button>
                 );
               })}
@@ -1340,17 +1453,17 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
           <div>
             
             {/* HERO SECTION */}
-            <section className="bg-white border-b border-stone-200 py-8 sm:py-12 lg:py-16">
+            <section className="bg-white border-b border-stone-200 py-7 sm:py-12 lg:py-16">
               <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-center">
                   
                   {/* Left Column Text Content */}
-                  <div className="lg:col-span-7 text-left">
-                    <div className="inline-flex items-center gap-1.5 bg-stone-100 text-stone-700 px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold mb-3 sm:mb-4 border border-stone-200 flex-wrap">
-                      <span className="text-[#963824]">✦</span>
-                      <span>Pengabdian Kemitraan Masyarakat (PkM) 2026 Hibah BIPEMAS</span>
-                      <span className="hidden sm:inline text-stone-300">•</span>
-                      <span className="hidden sm:inline">Tim PkM UBSI</span>
+                  <div className="lg:col-span-7 text-left min-w-0">
+                    <div className="inline-flex items-start sm:items-center gap-1.5 bg-stone-100 text-stone-700 px-3 py-1.5 sm:py-1 rounded-xl sm:rounded-full text-[11px] sm:text-xs font-semibold mb-3 sm:mb-4 border border-stone-200 leading-snug max-w-full">
+                      <span className="text-[#963824] shrink-0 mt-0.5 sm:mt-0">✦</span>
+                      <span className="min-w-0">Pengabdian Kemitraan Masyarakat (PkM) 2026 Hibah BIPEMAS</span>
+                      <span className="hidden sm:inline text-stone-300 shrink-0">•</span>
+                      <span className="hidden sm:inline shrink-0">Tim PkM UBSI</span>
                     </div>
 
                     <h1 className="text-2xl min-[480px]:text-3xl sm:text-4xl lg:text-5xl font-black text-stone-950 tracking-tight leading-[1.15] mb-3 sm:mb-4">
@@ -1365,9 +1478,9 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 mb-6 sm:mb-8">
                       <button
                         onClick={() => selectTab('katalog')}
-                        className="bg-[#963824] hover:bg-[#7D2E1D] text-white text-xs sm:text-sm font-semibold px-5 py-2.5 rounded-lg shadow-xs transition-all flex items-center justify-center gap-2 touch-manipulation"
+                        className="bg-[#963824] hover:bg-[#7D2E1D] text-white text-xs sm:text-sm font-semibold px-5 py-2.5 rounded-lg shadow-sm transition-all flex items-center justify-center gap-2 touch-manipulation"
                       >
-                        <span>Jelajahi 29 Ragam Kriya</span>
+                        <span>Jelajahi {PRODUCTS.length} Ragam Kriya</span>
                         <span>→</span>
                       </button>
 
@@ -1403,17 +1516,37 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
 
                   {/* Right Column: Responsive Photographic Hero Card */}
                   <div className="lg:col-span-5">
-                    <div className="relative rounded-xl sm:rounded-2xl overflow-hidden border border-stone-200 shadow-sm bg-stone-100 h-60 min-[480px]:h-72 sm:h-80 lg:h-96">
+                    <div
+                      onClick={() => {
+                        setDocChapterIdx(0);
+                        setVideoModalOpen(true);
+                      }}
+                      className="relative rounded-xl sm:rounded-2xl overflow-hidden border border-stone-200 shadow-sm bg-stone-100 h-64 min-[480px]:h-72 sm:h-80 lg:h-96 cursor-pointer group"
+                    >
                       <img
-                        src="images/hero_putaran_miring.jpg"
+                        src={assetUrl('images/hero_putaran_miring.jpg')}
                         alt="Putaran Miring 35 Derajat"
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                         loading="eager"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-stone-950/85 via-stone-950/20 to-transparent" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-stone-950/90 via-stone-950/25 to-transparent" />
                       
-                      <div className="absolute top-3 left-3 bg-stone-900/80 backdrop-blur-xs text-white text-[10px] sm:text-[11px] font-semibold px-2.5 py-1 rounded-md">
-                        📍 Sanggar Dusun Paseban
+                      <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+                        <div className="bg-stone-900/80 backdrop-blur-sm text-white text-[10px] sm:text-[11px] font-semibold px-2.5 py-1 rounded-md truncate">
+                          📍 Sanggar Dusun Paseban
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDocChapterIdx(0);
+                            setVideoModalOpen(true);
+                          }}
+                          className="bg-[#963824]/95 hover:bg-[#7D2E1D] text-white text-[10px] sm:text-[11px] font-bold px-2.5 py-1 rounded-md shadow-sm flex items-center gap-1.5 shrink-0 backdrop-blur-sm transition-colors"
+                        >
+                          <span>▶</span>
+                          <span>Dokumenter 35°</span>
+                        </button>
                       </div>
 
                       <div className="absolute bottom-3 inset-x-3 text-white text-left">
@@ -1436,7 +1569,7 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
 
             {/* VALUE PROPOSITION STRIP (COMPACT 2x2 ON MOBILE, 4-COL ON DESKTOP) */}
             <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
-              <div className="bg-white rounded-xl border border-stone-200 p-3 sm:p-4 shadow-xs">
+              <div className="bg-white rounded-xl border border-stone-200 p-3 sm:p-4 shadow-sm">
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
                   
                   <div className="flex items-center gap-2.5 p-2 rounded-lg bg-stone-50/60 lg:bg-transparent">
@@ -1498,7 +1631,7 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                   onClick={() => selectTab('katalog')}
                   className="text-xs font-semibold text-[#963824] hover:underline flex items-center gap-1 self-start sm:self-auto"
                 >
-                  <span>Lihat Seluruh 29 Produk di E-Katalog</span>
+                  <span>Lihat Seluruh {PRODUCTS.length} Produk di E-Katalog</span>
                   <span>→</span>
                 </button>
               </div>
@@ -1508,19 +1641,19 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                 {PRODUCTS.slice(0, 6).map((prod) => (
                   <div
                     key={prod.id}
-                    className="bg-white rounded-xl border border-stone-200 overflow-hidden shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between"
+                    className="bg-white rounded-xl border border-stone-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
                   >
                     <div className="relative h-44 sm:h-48 bg-stone-100 overflow-hidden">
                       <img
-                        src={prod.image}
+                        src={assetUrl(prod.image)}
                         alt={prod.name}
                         className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
                         loading="lazy"
                       />
-                      <span className={`absolute top-2.5 left-2.5 text-[10px] font-bold px-2 py-0.5 rounded shadow-2xs ${prod.badgeColor}`}>
+                      <span className={`absolute top-2.5 left-2.5 text-[10px] font-bold px-2 py-0.5 rounded shadow-sm ${prod.badgeColor}`}>
                         {prod.badge}
                       </span>
-                      <span className="absolute bottom-2.5 right-2.5 text-[10px] bg-stone-900/80 backdrop-blur-xs text-white font-medium px-2 py-0.5 rounded">
+                      <span className="absolute bottom-2.5 right-2.5 text-[10px] bg-stone-900/80 backdrop-blur-sm text-white font-medium px-2 py-0.5 rounded">
                         {prod.origin}
                       </span>
                     </div>
@@ -1542,7 +1675,7 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                         </p>
                       </div>
 
-                      <div className="pt-2 border-t border-stone-100 flex items-center justify-between gap-2">
+                      <div className="pt-2 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <p className="text-[10px] text-stone-400 font-semibold uppercase">Harga</p>
                           <p className="text-sm sm:text-base font-extrabold text-[#963824]">
@@ -1561,7 +1694,7 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                           </button>
                           <button
                             onClick={() => handleAddToCart(prod)}
-                            className="bg-[#963824] hover:bg-[#7D2E1D] text-white text-xs font-semibold px-3 py-1.5 rounded shadow-xs touch-manipulation"
+                            className="bg-[#963824] hover:bg-[#7D2E1D] text-white text-xs font-semibold px-3 py-1.5 rounded shadow-sm touch-manipulation"
                           >
                             + Keranjang
                           </button>
@@ -1592,22 +1725,22 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                     onClick={() => selectTab('pengrajin')}
                     className="text-xs font-bold text-[#963824] hover:underline flex items-center gap-1 self-start sm:self-auto"
                   >
-                    <span>Lihat Seluruh Profil Pengrajin & Karyanya</span>
+                    <span>Lihat Seluruh {ARTISANS.length} Maestro & Karyanya</span>
                     <span>→</span>
                   </button>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
                   {ARTISANS.slice(0, 3).map((artisan) => (
-                    <div key={artisan.id} className="bg-white rounded-xl border border-stone-200 p-4 shadow-xs flex flex-col justify-between">
+                    <div key={artisan.id} className="bg-white rounded-xl border border-stone-200 p-4 shadow-sm flex flex-col justify-between">
                       <div>
-                        <div className="h-40 sm:h-44 rounded-lg overflow-hidden bg-stone-100 mb-3 relative">
-                          <img src={artisan.avatar} alt={artisan.name} className="w-full h-full object-cover" loading="lazy" />
-                          <span className="absolute bottom-2 left-2 bg-stone-900/80 backdrop-blur-xs text-white text-[10px] font-semibold px-2 py-0.5 rounded">
+                        <div className="h-44 sm:h-48 rounded-lg overflow-hidden bg-stone-100 mb-3 relative">
+                          <img src={assetUrl(artisan.avatar)} alt={artisan.name} className="w-full h-full object-cover object-top" loading="lazy" />
+                          <span className="absolute bottom-2 left-2 bg-stone-900/80 backdrop-blur-sm text-white text-[10px] font-semibold px-2 py-0.5 rounded">
                             {artisan.dusun}
                           </span>
                         </div>
-                        <span className="text-[10px] font-bold bg-amber-50 text-amber-900 px-2 py-0.5 rounded border border-amber-200">
+                        <span className="inline-block text-[10px] font-bold bg-amber-50 text-amber-900 px-2 py-0.5 rounded border border-amber-200">
                           {artisan.experience}
                         </span>
                         <h3 className="text-base font-bold text-stone-900 mt-2">{artisan.name}</h3>
@@ -1617,7 +1750,13 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
 
                       <div className="pt-2 border-t border-stone-100 flex items-center justify-between text-xs">
                         <button
-                          onClick={() => selectTab('pengrajin')}
+                          onClick={() => {
+                            setArtisanDusunFilter('Semua');
+                            selectTab('pengrajin');
+                            setTimeout(() => {
+                              document.getElementById(artisan.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            }, 120);
+                          }}
                           className="font-bold text-[#963824] hover:underline"
                         >
                           Lihat {artisan.productIds.length} Karya Kriya →
@@ -1638,40 +1777,100 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
               </div>
             </section>
 
+            {/* 3 DUSUN SENTRA KLASTER SECTION */}
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-5 sm:mb-6">
+                <div>
+                  <span className="text-[11px] font-bold text-[#963824] uppercase tracking-wider">
+                    Peta Klaster Produksi
+                  </span>
+                  <h2 className="text-lg sm:text-xl font-bold text-stone-900 mt-0.5">
+                    3 Dusun Sentra Gerabah Melikan & Paseban
+                  </h2>
+                  <p className="text-xs text-stone-600 mt-1">
+                    Setiap dusun memiliki spesialisasi unggulan berdasarkan karakter lempung dan kearifan teknik lokal.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+                {DUSUN_DATA.map((dus) => (
+                  <div key={dus.id} className="bg-white rounded-xl border border-stone-200 p-4 shadow-sm flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="text-xs font-extrabold text-stone-900 bg-stone-100 px-2.5 py-1 rounded-md border border-stone-200">
+                          {dus.name}
+                        </span>
+                        <span className="text-[11px] font-bold text-[#963824] bg-[#FAF4F2] px-2 py-0.5 rounded border border-[#963824]/20 whitespace-nowrap">
+                          {dus.families} KK Aktif
+                        </span>
+                      </div>
+                      <h3 className="text-sm font-bold text-stone-900 leading-snug mb-1.5">{dus.title}</h3>
+                      <p className="text-xs text-stone-600 leading-relaxed mb-3">{dus.desc}</p>
+                      <p className="text-[11px] text-stone-500 mb-3">
+                        <strong className="text-stone-700">Kapasitas:</strong> {dus.output} • <strong className="text-stone-700">Koordinator:</strong> {dus.leader}
+                      </p>
+                    </div>
+                    <div className="pt-2.5 border-t border-stone-100 flex items-center justify-between gap-2 text-xs">
+                      <button
+                        onClick={() => {
+                          setSelectedOrigin(dus.name);
+                          setSelectedCategory('Semua');
+                          setSelectedArtisanFilter('Semua');
+                          selectTab('katalog');
+                        }}
+                        className="font-bold text-[#963824] hover:underline"
+                      >
+                        Lihat Produk {dus.name.replace('Dusun ', '')} →
+                      </button>
+                      <a
+                        href={`https://api.whatsapp.com/send?phone=${dus.wa}&text=${encodeURIComponent(`Halo Koordinator ${dus.name} (${dus.leader}), saya ingin berkonsultasi mengenai produk gerabah.`)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-emerald-700 font-semibold hover:underline"
+                      >
+                        WA Koordinator
+                      </a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
           </div>
         )}
 
         {/* ----------------------------------------------------
-            TAB 2: E-KATALOG MARKETPLACE (14 PRODUCTS)
+            TAB 2: E-KATALOG MARKETPLACE (29 PRODUCTS)
         ---------------------------------------------------- */}
         {activeTab === 'katalog' && (
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 animate-fadeIn">
             
             {/* Header Banner */}
-            <div className="bg-white rounded-xl border border-stone-200 p-4 sm:p-6 mb-5 sm:mb-6 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
+            <div className="bg-white rounded-xl border border-stone-200 p-4 sm:p-6 mb-5 sm:mb-6 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <h1 className="text-xl sm:text-2xl font-bold text-stone-900">E-Katalog Kriya Melikan</h1>
-                  <span className="text-xs font-bold bg-[#963824] text-white px-2 py-0.5 rounded-full">
-                    29 Produk Otentik
+                  <span className="text-xs font-bold bg-[#963824] text-white px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0">
+                    {PRODUCTS.length} Produk Otentik
                   </span>
                 </div>
-                <p className="text-xs text-stone-500 mt-0.5">
+                <p className="text-xs text-stone-500 mt-1">
                   Produk kerajinan tangan pengrajin asli 3 dusun Klaten tanpa komisi perantara.
                 </p>
               </div>
               <button
                 onClick={() => setIsCartOpen(true)}
-                className="bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center gap-1.5 touch-manipulation self-stretch sm:self-auto justify-center"
+                className="bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center gap-1.5 touch-manipulation self-stretch sm:self-auto justify-center shrink-0"
               >
                 <span>🛒 Lihat Keranjang</span>
-                <span className="bg-[#963824] px-1.5 py-0.2 rounded-full text-[10px]">({totalItemsCount})</span>
+                <span className="bg-[#963824] px-1.5 py-0.5 leading-none rounded-full text-[10px]">({totalItemsCount})</span>
                 <span>→</span>
               </button>
             </div>
 
             {/* Filter Bar with Horizontal Scrolling Chips on Mobile */}
-            <div className="bg-white rounded-xl border border-stone-200 p-3.5 sm:p-4 mb-6 shadow-xs space-y-3">
+            <div className="bg-white rounded-xl border border-stone-200 p-3.5 sm:p-4 mb-6 shadow-sm space-y-3">
               <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
                 
                 {/* Search Bar */}
@@ -1681,13 +1880,14 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                     placeholder="Cari produk / nama pengrajin (Suparmi, Yani, Suhirno...)..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-8 pr-3 py-2 sm:py-1.5 rounded-lg border border-stone-300 text-xs sm:text-xs focus:ring-[#963824] focus:border-[#963824]"
+                    className="w-full pl-8 pr-8 py-2 sm:py-1.5 rounded-lg border border-stone-300 text-xs focus:ring-[#963824] focus:border-[#963824]"
                   />
                   <span className="absolute left-2.5 top-2.5 sm:top-2 text-stone-400 text-xs">🔍</span>
                   {searchQuery && (
                     <button
                       onClick={() => setSearchQuery('')}
-                      className="absolute right-2.5 top-2 text-stone-400 hover:text-stone-600 text-xs"
+                      aria-label="Hapus pencarian"
+                      className="absolute right-2.5 top-2.5 sm:top-2 text-stone-400 hover:text-stone-600 text-xs"
                     >
                       ✕
                     </button>
@@ -1695,13 +1895,13 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                 </div>
 
                 {/* Dusun Filter Chips */}
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0 shrink-0">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
                   <span className="text-xs text-stone-500 font-semibold shrink-0">Dusun:</span>
                   {['Semua', 'Dusun Sayangan', 'Dusun Pagerjurang', 'Dusun Paseban'].map((dus) => (
                     <button
                       key={dus}
                       onClick={() => setSelectedOrigin(dus)}
-                      className={`text-xs px-2.5 py-1 rounded-md font-medium whitespace-nowrap transition-colors touch-manipulation ${
+                      className={`text-xs px-2.5 py-1 rounded-md font-medium whitespace-nowrap transition-colors touch-manipulation shrink-0 ${
                         selectedOrigin === dus
                           ? 'bg-stone-900 text-white'
                           : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
@@ -1720,9 +1920,9 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                   <button
                     key={cat}
                     onClick={() => setSelectedCategory(cat)}
-                    className={`text-xs px-2.5 py-1 rounded-md font-medium whitespace-nowrap transition-colors touch-manipulation ${
+                    className={`text-xs px-2.5 py-1 rounded-md font-medium whitespace-nowrap transition-colors touch-manipulation shrink-0 ${
                       selectedCategory === cat
-                        ? 'bg-[#963824] text-white shadow-2xs'
+                        ? 'bg-[#963824] text-white shadow-sm'
                         : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
                     }`}
                   >
@@ -1738,9 +1938,9 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                   <button
                     key={art}
                     onClick={() => setSelectedArtisanFilter(art)}
-                    className={`text-xs px-2.5 py-1 rounded-md font-medium whitespace-nowrap transition-colors touch-manipulation ${
+                    className={`text-xs px-2.5 py-1 rounded-md font-medium whitespace-nowrap transition-colors touch-manipulation shrink-0 ${
                       selectedArtisanFilter === art
-                        ? 'bg-stone-900 text-white shadow-2xs'
+                        ? 'bg-stone-900 text-white shadow-sm'
                         : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
                     }`}
                   >
@@ -1751,8 +1951,8 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
             </div>
 
             {/* Results Count Banner */}
-            <div className="flex items-center justify-between text-xs text-stone-500 mb-4 px-1">
-              <span>Menampilkan <strong>{filteredProducts.length}</strong> dari 14 produk kriya</span>
+            <div className="flex items-center justify-between text-xs text-stone-500 mb-4 px-1 gap-2 flex-wrap">
+              <span>Menampilkan <strong>{filteredProducts.length}</strong> dari {PRODUCTS.length} produk kriya</span>
               {(selectedCategory !== 'Semua' || selectedOrigin !== 'Semua' || selectedArtisanFilter !== 'Semua' || searchQuery) && (
                 <button
                   onClick={() => {
@@ -1773,19 +1973,19 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
               {filteredProducts.map((prod) => (
                 <div
                   key={prod.id}
-                  className="bg-white rounded-xl border border-stone-200 overflow-hidden shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between"
+                  className="bg-white rounded-xl border border-stone-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
                 >
                   <div className="relative h-44 sm:h-48 bg-stone-100 overflow-hidden">
                     <img
-                      src={prod.image}
+                      src={assetUrl(prod.image)}
                       alt={prod.name}
                       className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
                       loading="lazy"
                     />
-                    <span className={`absolute top-2 left-2 text-[10px] font-bold px-2 py-0.5 rounded shadow-2xs ${prod.badgeColor}`}>
+                    <span className={`absolute top-2 left-2 text-[10px] font-bold px-2 py-0.5 rounded shadow-sm ${prod.badgeColor}`}>
                       {prod.badge}
                     </span>
-                    <span className="absolute bottom-2 right-2 text-[10px] bg-stone-900/80 backdrop-blur-xs text-white px-2 py-0.5 rounded font-medium">
+                    <span className="absolute bottom-2 right-2 text-[10px] bg-stone-900/80 backdrop-blur-sm text-white px-2 py-0.5 rounded font-medium">
                       {prod.origin}
                     </span>
                   </div>
@@ -1807,7 +2007,7 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                       </p>
                     </div>
 
-                    <div className="pt-2 border-t border-stone-100 flex items-center justify-between gap-1.5">
+                    <div className="pt-2 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="text-[10px] text-stone-400 font-semibold uppercase">Harga</p>
                         <p className="text-sm sm:text-base font-extrabold text-[#963824]">
@@ -1826,7 +2026,7 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                         </button>
                         <button
                           onClick={() => handleAddToCart(prod)}
-                          className="bg-[#963824] hover:bg-[#7D2E1D] text-white text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded shadow-xs touch-manipulation"
+                          className="bg-[#963824] hover:bg-[#7D2E1D] text-white text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded shadow-sm touch-manipulation"
                         >
                           + Keranjang
                         </button>
@@ -1849,7 +2049,7 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                   }}
                   className="mt-3 text-xs font-semibold text-[#963824] bg-stone-100 px-3 py-1.5 rounded-lg hover:bg-stone-200"
                 >
-                  Tampilkan Semua 29 Produk
+                  Tampilkan Semua {PRODUCTS.length} Produk
                 </button>
               </div>
             )}
@@ -1863,15 +2063,15 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 animate-fadeIn">
             
             {/* Header Banner */}
-            <div className="bg-white rounded-xl border border-stone-200 p-4 sm:p-6 mb-6 shadow-xs">
+            <div className="bg-white rounded-xl border border-stone-200 p-4 sm:p-6 mb-6 shadow-sm">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <h1 className="text-xl sm:text-2xl font-bold text-stone-900">
                       Profil Para Pengrajin Sentra Melikan & Paseban
                     </h1>
-                    <span className="text-xs font-bold bg-[#963824] text-white px-2.5 py-0.5 rounded-full">
-                      5 Maestro Warga
+                    <span className="text-xs font-bold bg-[#963824] text-white px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0">
+                      {ARTISANS.length} Maestro Warga
                     </span>
                   </div>
                   <p className="text-xs sm:text-sm text-stone-600 mt-1 max-w-3xl leading-relaxed">
@@ -1880,7 +2080,7 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                 </div>
                 <button
                   onClick={() => setIsCartOpen(true)}
-                  className="bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold px-4 py-2 rounded-lg shrink-0 touch-manipulation"
+                  className="bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold px-4 py-2 rounded-lg shrink-0 touch-manipulation self-stretch sm:self-auto"
                 >
                   Buka Keranjang ({totalItemsCount}) →
                 </button>
@@ -1893,9 +2093,9 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                   <button
                     key={dus}
                     onClick={() => setArtisanDusunFilter(dus)}
-                    className={`text-xs px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors touch-manipulation ${
+                    className={`text-xs px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors touch-manipulation shrink-0 ${
                       artisanDusunFilter === dus
-                        ? 'bg-[#963824] text-white shadow-2xs'
+                        ? 'bg-[#963824] text-white shadow-sm'
                         : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
                     }`}
                   >
@@ -1912,26 +2112,27 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
 
                 return (
                   <div
+                    id={artisan.id}
                     key={artisan.id}
-                    className="bg-white rounded-2xl border border-stone-200 shadow-xs overflow-hidden"
+                    className="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden scroll-mt-24"
                   >
                     {/* Artisan Header Bar */}
                     <div className="p-4 sm:p-6 bg-gradient-to-r from-stone-50 via-white to-stone-50 border-b border-stone-200">
                       <div className="flex flex-col md:flex-row gap-5 items-start md:items-center justify-between">
                         
                         {/* Profile Info */}
-                        <div className="flex items-start sm:items-center gap-4">
+                        <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
                           <img
-                            src={artisan.avatar}
+                            src={assetUrl(artisan.avatar)}
                             alt={artisan.name}
-                            className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover border-2 border-stone-200 shadow-xs shrink-0"
+                            className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover object-top border-2 border-stone-200 shadow-sm shrink-0"
                           />
-                          <div>
+                          <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
                               <h2 className="text-lg sm:text-xl font-bold text-stone-900">
                                 {artisan.name}
                               </h2>
-                              <span className="text-[10px] font-bold bg-[#963824] text-white px-2 py-0.5 rounded">
+                              <span className="text-[10px] font-bold bg-[#963824] text-white px-2 py-0.5 rounded whitespace-nowrap">
                                 {artisan.dusun}
                               </span>
                               <span className="text-[10px] font-bold bg-amber-50 text-amber-900 border border-amber-200 px-2 py-0.5 rounded">
@@ -1944,7 +2145,7 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                             <p className="text-xs text-stone-500 mt-0.5">
                               📍 {artisan.address}
                             </p>
-                            <p className="text-[11px] text-stone-400 mt-0.5">
+                            <p className="text-[11px] text-stone-500 mt-0.5">
                               Kapasitas: <strong className="text-stone-700">{artisan.capacity}</strong> • WhatsApp: <strong className="text-stone-700 font-mono">+{artisan.phone}</strong>
                             </p>
                           </div>
@@ -1956,9 +2157,9 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                             href={`https://api.whatsapp.com/send?phone=${artisan.phone}&text=${encodeURIComponent(`Halo ${artisan.name} (${artisan.workshop}), saya ingin memesan kriya tanah liat langsung dari buatan Anda.`)}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow-xs flex items-center justify-center gap-1.5 touch-manipulation"
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow-sm flex items-center justify-center gap-1.5 touch-manipulation"
                           >
-                            <span>Chat WhatsApp {artisan.name.split(' ')[0]}</span>
+                            <span>Chat WhatsApp {getArtisanCallName(artisan.name)}</span>
                             <span>💬</span>
                           </a>
                           <button
@@ -1968,7 +2169,7 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                               setIsCartOpen(true);
                               triggerToast(`Pengrajin ${artisan.name} dipilih sebagai tujuan pesanan keranjang.`);
                             }}
-                            className="bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow-xs flex items-center justify-center gap-1.5 touch-manipulation"
+                            className="bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow-sm flex items-center justify-center gap-1.5 touch-manipulation"
                           >
                             <span>Pilih untuk Checkout Keranjang</span>
                             <span>✓</span>
@@ -1999,12 +2200,12 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                         {artisanProducts.map((prod) => (
                           <div
                             key={prod.id}
-                            className="bg-stone-50/60 rounded-xl border border-stone-200 p-3 flex flex-col justify-between hover:bg-white hover:shadow-xs transition-all"
+                            className="bg-stone-50/60 rounded-xl border border-stone-200 p-3 flex flex-col justify-between hover:bg-white hover:shadow-sm transition-all"
                           >
                             <div>
                               <div className="h-36 rounded-lg overflow-hidden bg-stone-100 mb-2.5 relative">
-                                <img src={prod.image} alt={prod.name} className="w-full h-full object-cover" loading="lazy" />
-                                <span className={`absolute top-2 left-2 text-[9px] font-bold px-1.5 py-0.2 rounded ${prod.badgeColor}`}>
+                                <img src={assetUrl(prod.image)} alt={prod.name} className="w-full h-full object-cover" loading="lazy" />
+                                <span className={`absolute top-2 left-2 text-[9px] font-bold px-1.5 py-0.5 rounded ${prod.badgeColor}`}>
                                   {prod.badge}
                                 </span>
                               </div>
@@ -2035,7 +2236,7 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                                 </button>
                                 <button
                                   onClick={() => handleDirectOrderArtisan(artisan, prod)}
-                                  className="bg-[#963824] hover:bg-[#7D2E1D] text-white text-[11px] font-semibold px-2.5 py-1 rounded shadow-xs"
+                                  className="bg-[#963824] hover:bg-[#7D2E1D] text-white text-[11px] font-semibold px-2.5 py-1 rounded shadow-sm"
                                 >
                                   + Pesan
                                 </button>
@@ -2057,16 +2258,16 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
         ---------------------------------------------------- */}
         {activeTab === 'edukasi' && (
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 animate-fadeIn">
-            <div className="bg-white rounded-xl border border-stone-200 p-4 sm:p-6 mb-5 sm:mb-6 shadow-xs">
+            <div className="bg-white rounded-xl border border-stone-200 p-4 sm:p-6 mb-5 sm:mb-6 shadow-sm">
               <h1 className="text-xl sm:text-2xl font-bold text-stone-900">Wisata Edukasi & Paket Workshop</h1>
               <p className="text-xs text-stone-500 mt-0.5">Praktik langsung teknik putaran miring 35° bersama maestro desa.</p>
             </div>
 
             <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-8">
               {WORKSHOPS.map((pkg) => (
-                <div key={pkg.id} className="bg-white rounded-xl border border-stone-200 p-4 shadow-xs flex flex-col justify-between">
+                <div key={pkg.id} className="bg-white rounded-xl border border-stone-200 p-4 shadow-sm flex flex-col justify-between">
                   <div>
-                    <span className="text-[10px] font-bold bg-amber-50 text-amber-900 px-2 py-0.5 rounded border border-amber-200">
+                    <span className="inline-block text-[10px] font-bold bg-amber-50 text-amber-900 px-2 py-0.5 rounded border border-amber-200">
                       {pkg.target}
                     </span>
                     <h3 className="text-sm sm:text-base font-bold text-stone-900 mt-2 mb-1">{pkg.title}</h3>
@@ -2075,8 +2276,8 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                     </p>
                     <ul className="space-y-1.5 text-xs text-stone-600 mb-4">
                       {pkg.features.map((f, i) => (
-                        <li key={i} className="flex items-center gap-1.5">
-                          <span className="text-emerald-600 font-bold">✓</span>
+                        <li key={i} className="flex items-start gap-1.5">
+                          <span className="text-emerald-600 font-bold shrink-0">✓</span>
                           <span>{f}</span>
                         </li>
                       ))}
@@ -2087,7 +2288,7 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                       setBookPkg(pkg.id);
                       document.getElementById('booking-section')?.scrollIntoView({ behavior: 'smooth' });
                     }}
-                    className="w-full bg-[#963824] hover:bg-[#7D2E1D] text-white text-xs font-semibold py-2 rounded-lg touch-manipulation"
+                    className="w-full bg-[#963824] hover:bg-[#7D2E1D] text-white text-xs font-semibold py-2 rounded-lg touch-manipulation shadow-sm"
                   >
                     Pilih Paket →
                   </button>
@@ -2096,11 +2297,17 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
             </div>
 
             {/* Quick Reservation Form */}
-            <div id="booking-section" className="bg-white rounded-xl border border-stone-200 p-4 sm:p-6 shadow-xs max-w-xl mx-auto">
+            <div id="booking-section" className="bg-white rounded-xl border border-stone-200 p-4 sm:p-6 shadow-sm max-w-xl mx-auto scroll-mt-24">
               <h3 className="text-base font-bold text-stone-900 mb-1">Formulir Reservasi Rombongan</h3>
               <p className="text-xs text-stone-500 mb-4">Pesan jadwal dan hitung estimasi biaya langsung.</p>
               
-              <form onSubmit={handleWorkshopSubmit} className="space-y-3">
+              {bookError && (
+                <div className="mb-3 p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+                  ⚠️ {bookError}
+                </div>
+              )}
+
+              <form onSubmit={handleWorkshopSubmit} className="space-y-3" noValidate>
                 <div>
                   <label className="block text-xs font-semibold text-stone-700 mb-1">Nama Pemesan / Instansi:</label>
                   <input
@@ -2108,21 +2315,38 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                     required
                     placeholder="Contoh: SMA Negeri 1 Klaten"
                     value={bookName}
-                    onChange={(e) => setBookName(e.target.value)}
+                    onChange={(e) => {
+                      setBookName(e.target.value);
+                      if (bookError) setBookError('');
+                    }}
                     className="w-full text-sm sm:text-xs p-2.5 rounded-lg border border-stone-300 focus:ring-[#963824] focus:border-[#963824]"
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">Nomor WhatsApp:</label>
-                  <input
-                    type="tel"
-                    required
-                    placeholder="0812-xxxx-xxxx"
-                    value={bookPhone}
-                    onChange={(e) => setBookPhone(e.target.value)}
-                    className="w-full text-sm sm:text-xs p-2.5 rounded-lg border border-stone-300 focus:ring-[#963824] focus:border-[#963824]"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">Nomor WhatsApp:</label>
+                    <input
+                      type="tel"
+                      required
+                      placeholder="0812-xxxx-xxxx"
+                      value={bookPhone}
+                      onChange={(e) => {
+                        setBookPhone(e.target.value);
+                        if (bookError) setBookError('');
+                      }}
+                      className="w-full text-sm sm:text-xs p-2.5 rounded-lg border border-stone-300 focus:ring-[#963824] focus:border-[#963824]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">Rencana Tanggal (Opsional):</label>
+                    <input
+                      type="date"
+                      value={bookDate}
+                      onChange={(e) => setBookDate(e.target.value)}
+                      className="w-full text-sm sm:text-xs p-2.5 rounded-lg border border-stone-300 focus:ring-[#963824] focus:border-[#963824]"
+                    />
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2146,7 +2370,13 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                       type="number"
                       min="1"
                       value={bookQty}
-                      onChange={(e) => setBookQty(parseInt(e.target.value) || 1)}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setBookQty(raw === '' ? '' : Math.max(1, parseInt(raw, 10) || 1));
+                      }}
+                      onBlur={() => {
+                        if (!bookQty || bookQty < 1) setBookQty(1);
+                      }}
                       className="w-full text-sm sm:text-xs p-2.5 rounded-lg border border-stone-300 focus:ring-[#963824] focus:border-[#963824]"
                     />
                   </div>
@@ -2154,16 +2384,16 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
 
                 {/* Live Cost Computation Preview */}
                 <div className="bg-stone-50 p-3 rounded-lg border border-stone-200 flex items-center justify-between text-xs">
-                  <span className="text-stone-600">Estimasi Total ({bookQty} Peserta):</span>
+                  <span className="text-stone-600">Estimasi Total ({Math.max(1, parseInt(bookQty, 10) || 1)} Peserta):</span>
                   <span className="text-sm font-bold text-[#963824]">
-                    Rp {((WORKSHOPS.find(p => p.id === bookPkg)?.price || 25000) * bookQty).toLocaleString('id-ID')}
+                    Rp {((WORKSHOPS.find(p => p.id === bookPkg)?.price || 25000) * Math.max(1, parseInt(bookQty, 10) || 1)).toLocaleString('id-ID')}
                   </span>
                 </div>
 
                 <div className="pt-2">
                   <button
                     type="submit"
-                    className="w-full bg-[#963824] hover:bg-[#7D2E1D] text-white text-xs sm:text-sm font-semibold py-2.5 rounded-lg shadow-xs touch-manipulation"
+                    className="w-full bg-[#963824] hover:bg-[#7D2E1D] text-white text-xs sm:text-sm font-semibold py-2.5 rounded-lg shadow-sm touch-manipulation"
                   >
                     Kirim Reservasi ke WhatsApp Paguyuban →
                   </button>
@@ -2178,23 +2408,23 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
         ---------------------------------------------------- */}
         {activeTab === 'b2b' && (
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 animate-fadeIn">
-            <div className="bg-white rounded-xl border border-stone-200 p-4 sm:p-6 mb-5 sm:mb-6 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
+            <div className="bg-white rounded-xl border border-stone-200 p-4 sm:p-6 mb-5 sm:mb-6 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
               <div>
                 <h1 className="text-xl sm:text-2xl font-bold text-stone-900">Kemitraan B2B: Hotel, Kafe & Restoran</h1>
                 <p className="text-xs text-stone-500 mt-0.5">Penyediaan tableware gerabah alami ramah lingkungan berlogo kustom.</p>
               </div>
-              <div className="sm:text-right">
+              <div className="sm:text-right shrink-0">
                 <span className="text-[10px] text-stone-400 font-semibold uppercase">Kapasitas Produksi</span>
                 <p className="text-xs sm:text-sm font-bold text-stone-900">96.000 Pcs / Bulan</p>
               </div>
             </div>
 
-            <div className="bg-white rounded-xl border border-stone-200 p-4 sm:p-6 shadow-xs max-w-2xl mx-auto">
+            <div className="bg-white rounded-xl border border-stone-200 p-4 sm:p-6 shadow-sm max-w-2xl mx-auto">
               <h3 className="text-base font-bold text-stone-900 mb-4">Simulator Harga Grosir Tableware</h3>
 
               <div className="space-y-4">
                 <div>
-                  <div className="flex justify-between text-xs font-semibold text-stone-700 mb-1">
+                  <div className="flex justify-between text-xs font-semibold text-stone-700 mb-1.5">
                     <span>Volume Pesanan:</span>
                     <span className="text-[#963824] font-bold">{b2bQuantity} Pcs</span>
                   </div>
@@ -2204,14 +2434,29 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                     max="1000"
                     step="50"
                     value={b2bQuantity}
-                    onChange={(e) => setB2bQuantity(parseInt(e.target.value))}
+                    onChange={(e) => setB2bQuantity(parseInt(e.target.value, 10))}
                     className="w-full accent-[#963824] h-2 bg-stone-200 rounded-lg cursor-pointer"
                   />
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 text-[10px] text-stone-400 mt-1">
-                    <span>50 Pcs (-10%)</span>
-                    <span>250 Pcs (-15%)</span>
-                    <span>500 Pcs (-20%)</span>
-                    <span>1.000 Pcs (-25%)</span>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px] mt-2">
+                    {[
+                      { qty: 50, label: '50+ Pcs (-10%)', active: b2bQuantity < 250 },
+                      { qty: 250, label: '250+ Pcs (-15%)', active: b2bQuantity >= 250 && b2bQuantity < 500 },
+                      { qty: 500, label: '500+ Pcs (-20%)', active: b2bQuantity >= 500 && b2bQuantity < 1000 },
+                      { qty: 1000, label: '1.000 Pcs (-25%)', active: b2bQuantity >= 1000 },
+                    ].map((tier) => (
+                      <button
+                        key={tier.qty}
+                        type="button"
+                        onClick={() => setB2bQuantity(tier.qty)}
+                        className={`px-2 py-1 rounded border font-semibold transition-colors text-center ${
+                          tier.active
+                            ? 'bg-[#FAF4F2] border-[#963824] text-[#963824]'
+                            : 'bg-stone-50 border-stone-200 text-stone-500 hover:bg-stone-100'
+                        }`}
+                      >
+                        {tier.label}
+                      </button>
+                    ))}
                   </div>
                 </div>
 
@@ -2238,7 +2483,7 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
 
                 {(() => {
                   const base = 25000;
-                  const disc = b2bQuantity >= 500 ? 0.25 : b2bQuantity >= 250 ? 0.2 : 0.1;
+                  const disc = b2bQuantity >= 1000 ? 0.25 : b2bQuantity >= 500 ? 0.2 : b2bQuantity >= 250 ? 0.15 : 0.1;
                   const unitDisc = Math.round(base * (1 - disc));
                   const addOn = (b2bCustomLogo ? 2000 : 0) + (b2bMunggurSmoke ? 4000 : 0);
                   const finalUnit = unitDisc + addOn;
@@ -2247,19 +2492,23 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                   return (
                     <div className="bg-stone-50 p-4 rounded-lg border border-stone-200 mt-4 space-y-2">
                       <div className="flex justify-between text-xs text-stone-600">
-                        <span>Harga Satuan:</span>
-                        <span className="font-bold text-stone-900">Rp {finalUnit.toLocaleString('id-ID')}</span>
+                        <span>Diskon Volume ({Math.round(disc * 100)}%):</span>
+                        <span className="font-semibold text-emerald-700">Rp {unitDisc.toLocaleString('id-ID')}/pcs</span>
                       </div>
-                      <div className="flex justify-between text-sm font-bold text-stone-900 pt-1 border-t border-stone-200">
-                        <span>Total Kontrak:</span>
+                      <div className="flex justify-between text-xs text-stone-600">
+                        <span>Harga Satuan Final (+Finishing):</span>
+                        <span className="font-bold text-stone-900">Rp {finalUnit.toLocaleString('id-ID')}/pcs</span>
+                      </div>
+                      <div className="flex justify-between text-sm font-bold text-stone-900 pt-1.5 border-t border-stone-200">
+                        <span>Total Kontrak ({b2bQuantity} Pcs):</span>
                         <span className="text-[#963824] text-base">Rp {total.toLocaleString('id-ID')}</span>
                       </div>
                       <button
                         onClick={() => {
-                          const msg = `Halo Tim B2B Melikan, saya ingin penawaran tableware:\n• Volume: ${b2bQuantity} Pcs\n• Logo Custom: ${b2bCustomLogo ? 'Ya' : 'Tidak'}\n• Asap Munggur: ${b2bMunggurSmoke ? 'Ya' : 'Tidak'}\n• Estimasi Total: Rp ${total.toLocaleString('id-ID')}\n\nMohon info pengiriman sampel fisik. Terima kasih!`;
-                          window.open(`https://api.whatsapp.com/send?phone=6281234567890&text=${encodeURIComponent(msg)}`, '_blank');
+                          const msg = `Halo Tim B2B Melikan, saya ingin penawaran tableware:\n• Volume: ${b2bQuantity} Pcs (Diskon ${Math.round(disc * 100)}%)\n• Logo Custom: ${b2bCustomLogo ? 'Ya (+Rp 2.000/pcs)' : 'Tidak'}\n• Asap Munggur: ${b2bMunggurSmoke ? 'Ya (+Rp 4.000/pcs)' : 'Tidak'}\n• Harga Satuan: Rp ${finalUnit.toLocaleString('id-ID')}\n• Estimasi Total: Rp ${total.toLocaleString('id-ID')}\n\nMohon info pengiriman sampel fisik. Terima kasih!`;
+                          window.open(`https://api.whatsapp.com/send?phone=6281234567890&text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
                         }}
-                        className="w-full bg-[#963824] hover:bg-[#7D2E1D] text-white text-xs sm:text-sm font-semibold py-2.5 rounded-lg shadow-xs mt-2 touch-manipulation"
+                        className="w-full bg-[#963824] hover:bg-[#7D2E1D] text-white text-xs sm:text-sm font-semibold py-2.5 rounded-lg shadow-sm mt-2 touch-manipulation"
                       >
                         Minta Sampel Fisik via WhatsApp →
                       </button>
@@ -2276,60 +2525,68 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
         ---------------------------------------------------- */}
         {activeTab === 'warisan' && (
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 animate-fadeIn">
-            <div className="bg-white rounded-xl border border-stone-200 p-4 sm:p-6 mb-5 sm:mb-6 shadow-xs">
+            <div className="bg-white rounded-xl border border-stone-200 p-4 sm:p-6 mb-5 sm:mb-6 shadow-sm">
               <h1 className="text-xl sm:text-2xl font-bold text-stone-900">Ensiklopedia Warisan Putaran Miring 35°</h1>
               <p className="text-xs text-stone-500 mt-0.5">Kajian ilmiah etnosains dan sejarah Warisan Budaya Takbenda (WBTb) Ki Depok.</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-              <div className="bg-white rounded-xl border border-stone-200 p-4 shadow-xs">
-                <div className="h-44 sm:h-52 rounded-lg overflow-hidden bg-stone-100 mb-3">
-                  <img src="images/story_putaran_miring.jpg" alt="Putaran Miring" className="w-full h-full object-cover" loading="lazy" />
+              <div className="bg-white rounded-xl border border-stone-200 p-4 shadow-sm flex flex-col justify-between">
+                <div>
+                  <div className="h-44 sm:h-52 rounded-lg overflow-hidden bg-stone-100 mb-3">
+                    <img src={assetUrl('images/story_putaran_miring.jpg')} alt="Putaran Miring" className="w-full h-full object-cover" loading="lazy" />
+                  </div>
+                  <h3 className="text-sm sm:text-base font-bold text-stone-900 mb-1">1. Ergonomi Sudut 35°</h3>
+                  <p className="text-xs text-stone-600 leading-relaxed mb-3">
+                    Diciptakan Ki Depok abad ke-15 agar perajin wanita dapat membentuk gerabah dengan posisi duduk menyamping yang santai dan sopan tanpa mencederai tulang punggung bawah.
+                  </p>
                 </div>
-                <h3 className="text-sm sm:text-base font-bold text-stone-900 mb-1">1. Ergonomi Sudut 35°</h3>
-                <p className="text-xs text-stone-600 leading-relaxed mb-2">
-                  Diciptakan Ki Depok abad ke-15 agar perajin wanita dapat membentuk gerabah dengan posisi duduk menyamping yang santai dan sopan tanpa mencederai tulang punggung bawah.
-                </p>
-                <span className="text-[10px] font-semibold text-amber-900 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                <span className="inline-block self-start text-[10px] font-semibold text-amber-900 bg-amber-50 px-2.5 py-1 rounded-md border border-amber-200 leading-snug">
                   Fakta Etnosains: Mereduksi beban torsi punggung hingga 42%
                 </span>
               </div>
 
-              <div className="bg-white rounded-xl border border-stone-200 p-4 shadow-xs">
-                <div className="h-44 sm:h-52 rounded-lg overflow-hidden bg-stone-100 mb-3">
-                  <img src="images/story_daun_munggur.jpg" alt="Daun Munggur" className="w-full h-full object-cover" loading="lazy" />
+              <div className="bg-white rounded-xl border border-stone-200 p-4 shadow-sm flex flex-col justify-between">
+                <div>
+                  <div className="h-44 sm:h-52 rounded-lg overflow-hidden bg-stone-100 mb-3">
+                    <img src={assetUrl('images/story_daun_munggur.jpg')} alt="Daun Munggur" className="w-full h-full object-cover" loading="lazy" />
+                  </div>
+                  <h3 className="text-sm sm:text-base font-bold text-stone-900 mb-1">2. Kimiawi Reduksi Daun Munggur</h3>
+                  <p className="text-xs text-stone-600 leading-relaxed mb-3">
+                    Asap daun munggur basah pada suhu 800°C mengikat oksida besi (Fe2O3) menjadi magnetit hitam (Fe3O4), menghasilkan gerabah hitam kilap alami yang 100% bebas timbal.
+                  </p>
                 </div>
-                <h3 className="text-sm sm:text-base font-bold text-stone-900 mb-1">2. Kimiawi Reduksi Daun Munggur</h3>
-                <p className="text-xs text-stone-600 leading-relaxed mb-2">
-                  Asap daun munggur basah pada suhu 800°C mengikat oksida besi (Fe2O3) menjadi magnetit hitam (Fe3O4), menghasilkan gerabah hitam kilap alami yang 100% bebas timbal.
-                </p>
-                <span className="text-[10px] font-semibold text-emerald-900 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                <span className="inline-block self-start text-[10px] font-semibold text-emerald-900 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200 leading-snug">
                   Keamanan Pangan: 100% Lead-Free & Food Grade
                 </span>
               </div>
 
-              <div className="bg-white rounded-xl border border-stone-200 p-4 shadow-xs">
-                <div className="h-44 sm:h-52 rounded-lg overflow-hidden bg-stone-100 mb-3">
-                  <img src="images/story_kendi_maling.jpg" alt="Kendi Maling" className="w-full h-full object-cover" loading="lazy" />
+              <div className="bg-white rounded-xl border border-stone-200 p-4 shadow-sm flex flex-col justify-between">
+                <div>
+                  <div className="h-44 sm:h-52 rounded-lg overflow-hidden bg-stone-100 mb-3">
+                    <img src={assetUrl('images/story_kendi_maling.jpg')} alt="Kendi Maling" className="w-full h-full object-cover" loading="lazy" />
+                  </div>
+                  <h3 className="text-sm sm:text-base font-bold text-stone-900 mb-1">3. Hidrolika Kendi Maling</h3>
+                  <p className="text-xs text-stone-600 leading-relaxed mb-3">
+                    Konstruksi corong labirin terbalik memanfaatkan prinsip bejana berhubungan dan tekanan hidrostatis. Air dituangkan terbalik lalu terkunci aman saat diletakkan tegak.
+                  </p>
                 </div>
-                <h3 className="text-sm sm:text-base font-bold text-stone-900 mb-1">3. Hidrolika Kendi Maling</h3>
-                <p className="text-xs text-stone-600 leading-relaxed mb-2">
-                  Konstruksi corong labirin terbalik memanfaatkan prinsip bejana berhubungan dan tekanan hidrostatis. Air dituangkan terbalik lalu terkunci aman saat diletakkan tegak.
-                </p>
-                <span className="text-[10px] font-semibold text-sky-900 bg-sky-50 px-2 py-0.5 rounded border border-sky-200">
+                <span className="inline-block self-start text-[10px] font-semibold text-sky-900 bg-sky-50 px-2.5 py-1 rounded-md border border-sky-200 leading-snug">
                   Prinsip Fisika: Bejana berhubungan & penguncian tekanan udara
                 </span>
               </div>
 
-              <div className="bg-white rounded-xl border border-stone-200 p-4 shadow-xs">
-                <div className="h-44 sm:h-52 rounded-lg overflow-hidden bg-stone-100 mb-3">
-                  <img src="images/story_sunan_pandanaran.jpg" alt="Sunan Pandanaran" className="w-full h-full object-cover" loading="lazy" />
+              <div className="bg-white rounded-xl border border-stone-200 p-4 shadow-sm flex flex-col justify-between">
+                <div>
+                  <div className="h-44 sm:h-52 rounded-lg overflow-hidden bg-stone-100 mb-3">
+                    <img src={assetUrl('images/story_sunan_pandanaran.jpg')} alt="Sunan Pandanaran" className="w-full h-full object-cover" loading="lazy" />
+                  </div>
+                  <h3 className="text-sm sm:text-base font-bold text-stone-900 mb-1">4. Sejarah Sunan Pandanaran</h3>
+                  <p className="text-xs text-stone-600 leading-relaxed mb-3">
+                    Ki Depok adalah abdi setia Sunan Pandanaran saat berdakwah ke Gunung Jabalkat Tembayat. Tanah liat lempung Melikan diberkahi menjadi sumber mata pencaharian turun-temurun warga.
+                  </p>
                 </div>
-                <h3 className="text-sm sm:text-base font-bold text-stone-900 mb-1">4. Sejarah Sunan Pandanaran</h3>
-                <p className="text-xs text-stone-600 leading-relaxed mb-2">
-                  Ki Depok adalah abdi setia Sunan Pandanaran saat berdakwah ke Gunung Jabalkat Tembayat. Tanah liat lempung Melikan diberkahi menjadi sumber mata pencaharian turun-temurun warga.
-                </p>
-                <span className="text-[10px] font-semibold text-rose-900 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                <span className="inline-block self-start text-[10px] font-semibold text-rose-900 bg-rose-50 px-2.5 py-1 rounded-md border border-rose-200 leading-snug">
                   Status: Warisan Budaya Takbenda (WBTb) Indonesia
                 </span>
               </div>
@@ -2346,33 +2603,45 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
         <div className="fixed inset-0 z-50 overflow-hidden">
           <div
             onClick={() => setIsCartOpen(false)}
-            className="absolute inset-0 bg-stone-950/60 backdrop-blur-xs transition-opacity"
+            className="absolute inset-0 bg-stone-950/60 backdrop-blur-sm transition-opacity"
           />
 
           <div className="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10">
-            <div className="w-screen max-w-full sm:max-w-md bg-white shadow-2xl flex flex-col">
+            <div className="w-screen max-w-full sm:max-w-md h-[100dvh] bg-white shadow-2xl flex flex-col">
               
               {/* Drawer Header */}
-              <div className="p-4 border-b border-stone-200 flex items-center justify-between bg-stone-50">
-                <div className="flex items-center gap-2">
-                  <span className="text-base">🛒</span>
-                  <h2 className="text-sm font-bold text-stone-900">
+              <div className="px-3.5 py-3 sm:p-4 border-b border-stone-200 flex items-center justify-between bg-stone-50 shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-base shrink-0">🛒</span>
+                  <h2 className="text-sm font-bold text-stone-900 truncate">
                     Keranjang Kriya ({totalItemsCount} item)
                   </h2>
                 </div>
-                <button
-                  onClick={() => setIsCartOpen(false)}
-                  className="w-8 h-8 rounded-lg hover:bg-stone-200 text-stone-600 flex items-center justify-center font-bold text-sm touch-manipulation"
-                >
-                  ✕
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {cartItems.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={clearCart}
+                      className="text-[11px] font-semibold text-stone-500 hover:text-red-600 px-2 py-1 rounded hover:bg-stone-200/70 transition-colors"
+                    >
+                      Kosongkan
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setIsCartOpen(false)}
+                    aria-label="Tutup Keranjang"
+                    className="w-8 h-8 rounded-lg hover:bg-stone-200 text-stone-600 flex items-center justify-center font-bold text-sm touch-manipulation"
+                  >
+                    ✕
+                  </button>
+                </div>
               </div>
 
-              {/* Items List */}
-              <div className="flex-grow overflow-y-auto p-3.5 sm:p-4 space-y-3">
+              {/* Items List & Checkout Controls */}
+              <div className="flex-grow overflow-y-auto p-3 sm:p-4 space-y-3 min-h-0">
                 {cartItems.map((item) => (
-                  <div key={item.id} className="flex gap-3 p-3 bg-stone-50 rounded-lg border border-stone-200 items-center">
-                    <img src={item.image} alt={item.name} className="w-14 h-14 rounded-md object-cover shrink-0" />
+                  <div key={item.id} className="flex gap-2.5 sm:gap-3 p-2.5 sm:p-3 bg-stone-50 rounded-lg border border-stone-200 items-center">
+                    <img src={assetUrl(item.image)} alt={item.name} className="w-12 h-12 sm:w-14 sm:h-14 rounded-md object-cover shrink-0" />
                     <div className="flex-grow min-w-0">
                       <h4 className="text-xs font-bold text-stone-900 truncate">{item.name}</h4>
                       <p className="text-[10px] text-stone-500 truncate">
@@ -2380,40 +2649,63 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                       </p>
                       <p className="text-xs font-bold text-[#963824] mt-0.5">Rp {item.price.toLocaleString('id-ID')}</p>
                     </div>
-                    <div className="flex items-center gap-1.5 bg-white px-2 py-1 rounded border border-stone-300 shrink-0">
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      <div className="flex items-center gap-1 bg-white px-1.5 py-0.5 rounded border border-stone-300">
+                        <button
+                          onClick={() => updateCartQty(item.id, -1)}
+                          aria-label={`Kurangi ${item.name}`}
+                          className="w-6 h-6 flex items-center justify-center text-xs font-bold text-stone-600 hover:text-stone-900 touch-manipulation"
+                        >
+                          -
+                        </button>
+                        <span className="text-xs font-semibold px-1 min-w-[1.25rem] text-center">{item.qty}</span>
+                        <button
+                          onClick={() => updateCartQty(item.id, 1)}
+                          aria-label={`Tambah ${item.name}`}
+                          className="w-6 h-6 flex items-center justify-center text-xs font-bold text-stone-600 hover:text-stone-900 touch-manipulation"
+                        >
+                          +
+                        </button>
+                      </div>
                       <button
-                        onClick={() => updateCartQty(item.id, -1)}
-                        className="w-6 h-6 flex items-center justify-center text-xs font-bold text-stone-600 hover:text-stone-900 touch-manipulation"
+                        type="button"
+                        onClick={() => removeFromCart(item.id)}
+                        className="text-[10px] text-stone-400 hover:text-red-600 font-medium"
                       >
-                        -
-                      </button>
-                      <span className="text-xs font-semibold px-1">{item.qty}</span>
-                      <button
-                        onClick={() => updateCartQty(item.id, 1)}
-                        className="w-6 h-6 flex items-center justify-center text-xs font-bold text-stone-600 hover:text-stone-900 touch-manipulation"
-                      >
-                        +
+                        Hapus
                       </button>
                     </div>
                   </div>
                 ))}
 
                 {cartItems.length === 0 && (
-                  <div className="text-center py-12 text-stone-500 text-xs">
-                    Keranjang belanja Anda masih kosong.
+                  <div className="text-center py-12 px-4 text-stone-500 text-xs space-y-3">
+                    <p className="text-2xl">🏺</p>
+                    <p>Keranjang belanja Anda masih kosong.</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsCartOpen(false);
+                        selectTab('katalog');
+                      }}
+                      className="inline-flex items-center gap-1.5 bg-[#963824] hover:bg-[#7D2E1D] text-white font-semibold text-xs px-4 py-2 rounded-lg shadow-sm"
+                    >
+                      <span>Jelajahi {PRODUCTS.length} Karya Kriya</span>
+                      <span>→</span>
+                    </button>
                   </div>
                 )}
 
                 {cartItems.length > 0 && (
-                  <div className="space-y-3 pt-2">
+                  <div className="space-y-3 pt-1">
                     {/* REAL GPS & DISTANCE-BASED SHIPPING CALCULATOR */}
-                    <div className="bg-stone-50 p-3 sm:p-3.5 rounded-lg border border-stone-200 text-xs space-y-2.5">
-                      <div className="flex items-center justify-between">
+                    <div className="bg-stone-50 p-3 rounded-lg border border-stone-200 text-xs space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
                         <span className="font-bold text-stone-900 flex items-center gap-1.5">
                           <span>📍</span>
                           <span>Lokasi Tujuan & Ongkir Riil:</span>
                         </span>
-                        <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 flex items-center gap-1">
+                        <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 flex items-center gap-1 shrink-0">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                           GPS Satelit Aktif
                         </span>
@@ -2428,7 +2720,7 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                         type="button"
                         onClick={detectUserGps}
                         disabled={isGpsLoading}
-                        className="w-full bg-stone-900 hover:bg-black text-white font-medium py-2 px-3 rounded-lg flex items-center justify-center gap-2 shadow-xs transition-all touch-manipulation disabled:opacity-75 cursor-pointer"
+                        className="w-full bg-stone-900 hover:bg-black text-white font-medium py-2 px-3 rounded-lg flex items-center justify-center gap-2 shadow-sm transition-all touch-manipulation disabled:opacity-75 cursor-pointer"
                       >
                         {isGpsLoading ? (
                           <>
@@ -2516,6 +2808,8 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                               <input
                                 type="number"
                                 step="any"
+                                min="-90"
+                                max="90"
                                 value={customLat}
                                 onChange={(e) => handleCustomCoordsChange(e.target.value, customLon)}
                                 placeholder="-7.424"
@@ -2527,6 +2821,8 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                               <input
                                 type="number"
                                 step="any"
+                                min="-180"
+                                max="180"
                                 value={customLon}
                                 onChange={(e) => handleCustomCoordsChange(customLat, e.target.value)}
                                 placeholder="109.230"
@@ -2539,18 +2835,18 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
 
                       {/* Distance & GPS Diagnostic Card */}
                       <div className="bg-white p-2.5 rounded-lg border border-stone-200 space-y-1.5 text-[11px]">
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-stone-800 truncate max-w-[200px]">
+                        <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                          <span className="font-semibold text-stone-800">
                             {userCoords.isGps ? '🎯 Titik GPS Pemesan:' : '📍 Tujuan Terpilih:'}
                           </span>
-                          <span className="text-[10px] font-mono text-stone-500 bg-stone-100 px-1.5 py-0.5 rounded">
+                          <span className="text-[10px] font-mono text-stone-500 bg-stone-100 px-1.5 py-0.5 rounded shrink-0">
                             {userCoords.lat.toFixed(4)}, {userCoords.lon.toFixed(4)}
                           </span>
                         </div>
 
                         <p className="font-bold text-stone-900">{userCoords.label}</p>
 
-                        <div className="pt-1 border-t border-stone-100 flex items-center justify-between">
+                        <div className="pt-1 border-t border-stone-100 flex items-center justify-between gap-2 flex-wrap">
                           <div>
                             <span className="text-stone-500">Jarak Riil: </span>
                             <span className="font-black text-[#963824] text-xs">{realDistanceKm} km</span>
@@ -2560,7 +2856,7 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                             href={`https://www.google.com/maps/dir/${MELIKAN_COORDS.lat},${MELIKAN_COORDS.lon}/${userCoords.lat},${userCoords.lon}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-[10px] text-blue-600 hover:text-blue-800 font-semibold underline inline-flex items-center gap-0.5"
+                            className="text-[10px] text-blue-600 hover:text-blue-800 font-semibold underline inline-flex items-center gap-0.5 shrink-0"
                           >
                             <span>Rute Maps</span>
                             <span>↗</span>
@@ -2577,7 +2873,7 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
 
                         <div className="space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
                           {availableCouriers.map((c) => {
-                            const isSelected = selectedCourierId === c.id;
+                            const isSelected = selectedCourier?.id === c.id;
                             return (
                               <div
                                 key={c.id}
@@ -2592,9 +2888,9 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                                   <span className="text-base mt-0.5 shrink-0">{c.icon}</span>
                                   <div className="min-w-0">
                                     <div className="flex items-center gap-1.5 flex-wrap">
-                                      <span className="font-bold text-xs text-stone-900 truncate">{c.name}</span>
+                                      <span className="font-bold text-xs text-stone-900">{c.name}</span>
                                       {c.badge && (
-                                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-200">
+                                        <span className="text-[9px] font-bold px-1.5 py-0.5 leading-none rounded bg-amber-100 text-amber-900 border border-amber-200">
                                           {c.badge}
                                         </span>
                                       )}
@@ -2616,23 +2912,23 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                       </div>
 
                       {/* Peti Kayu Standar Mandatory */}
-                      <div className="flex justify-between items-center text-[11px] text-stone-600 pt-2 border-t border-stone-200">
+                      <div className="flex justify-between items-center text-[11px] text-stone-600 pt-2 border-t border-stone-200 gap-2 flex-wrap">
                         <div className="flex items-center gap-1">
                           <span>📦</span>
                           <span>Peti Kayu Standar & Jerami:</span>
                         </div>
-                        <span className="font-semibold text-stone-900">Rp 20.000 (Wajib proteksi kriya)</span>
+                        <span className="font-semibold text-stone-900">Rp 20.000 (Wajib proteksi)</span>
                       </div>
                     </div>
 
                     {/* ARTISAN TARGET SELECTION (USER BISA MEMILIH / MEMASUKKAN SENDIRI NOMOR PENGRAJIN) */}
                     <div className="bg-amber-50/50 p-3 rounded-lg border border-amber-200 text-xs space-y-2">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
                         <span className="font-bold text-amber-950 flex items-center gap-1">
                           <span>👨‍🎨</span>
                           <span>Tujuan Kontak Pengrajin:</span>
                         </span>
-                        <span className="text-[10px] text-amber-800 bg-amber-100 px-1.5 py-0.2 rounded font-semibold">
+                        <span className="text-[10px] text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded font-semibold">
                           Transaksi Langsung
                         </span>
                       </div>
@@ -2664,7 +2960,7 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
 
                       {/* Custom Phone Number Input if mode is custom */}
                       {isCustomPhoneMode ? (
-                        <div className="space-y-1 pt-1 animate-fadeIn">
+                        <div className="space-y-1.5 pt-1 animate-fadeIn">
                           <label className="text-[10px] font-semibold text-stone-700 block">
                             Nomor WhatsApp Tujuan (Bisa diawali 08... atau 628...):
                           </label>
@@ -2675,14 +2971,23 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                             placeholder="Contoh: 08123456789 atau 628123456789"
                             className="w-full text-xs p-2 rounded border border-stone-300 font-mono bg-white focus:outline-none focus:ring-1 focus:ring-[#963824]"
                           />
+                          {!isCustomPhoneValid ? (
+                            <p className="text-[10px] text-amber-800 font-medium">
+                              ⚠️ Masukkan minimal 9 digit nomor WhatsApp tujuan (contoh: 08123456789).
+                            </p>
+                          ) : (
+                            <p className="text-[10px] text-emerald-700 font-semibold">
+                              ✓ Siap kirim langsung ke WhatsApp: <span className="font-mono">+{normalizedCustomPhone}</span>
+                            </p>
+                          )}
                         </div>
                       ) : (
-                        <div className="bg-white p-2 rounded border border-amber-200/80 flex items-center justify-between text-[11px]">
-                          <div>
-                            <p className="font-bold text-stone-900">{currentTargetArtisan.name}</p>
-                            <p className="text-stone-500">{currentTargetArtisan.workshop} • {currentTargetArtisan.dusun}</p>
+                        <div className="bg-white p-2 rounded border border-amber-200/80 flex items-center justify-between gap-2 flex-wrap text-[11px]">
+                          <div className="min-w-0">
+                            <p className="font-bold text-stone-900 truncate">{currentTargetArtisan.name}</p>
+                            <p className="text-stone-500 truncate">{currentTargetArtisan.workshop} • {currentTargetArtisan.dusun}</p>
                           </div>
-                          <span className="font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                          <span className="font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 shrink-0">
                             +{currentTargetArtisan.phone}
                           </span>
                         </div>
@@ -2694,22 +2999,16 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
 
               {/* Drawer Footer Checkout */}
               {cartItems.length > 0 && (
-                <div className="p-4 border-t border-stone-200 bg-stone-50 space-y-2.5">
-                  <div className="flex justify-between text-xs text-stone-600">
-                    <span>Subtotal Produk ({totalItemsCount} item):</span>
+                <div className="p-3 sm:p-4 border-t border-stone-200 bg-stone-50 space-y-1.5 sm:space-y-2 shrink-0">
+                  <div className="flex justify-between text-[11px] sm:text-xs text-stone-600">
+                    <span>Subtotal ({totalItemsCount} item):</span>
                     <span>Rp {cartSubtotal.toLocaleString('id-ID')}</span>
                   </div>
-                  <div className="flex justify-between text-xs text-stone-600">
-                    <span>Peti Kayu Standar:</span>
-                    <span>Rp {crateFee.toLocaleString('id-ID')}</span>
+                  <div className="flex justify-between text-[11px] sm:text-xs text-stone-600">
+                    <span>Peti Kayu + Ongkir ({selectedCourier ? selectedCourier.name.split(' ')[0] : 'Kargo'} • {realDistanceKm} km):</span>
+                    <span className="font-semibold text-stone-800">Rp {(crateFee + shippingFee).toLocaleString('id-ID')}</span>
                   </div>
-                  <div className="flex justify-between text-xs text-stone-600">
-                    <span>
-                      Ongkir ({selectedCourier ? selectedCourier.name.split(' ')[0] : 'Kargo'} • {realDistanceKm} km):
-                    </span>
-                    <span className="font-semibold text-stone-800">Rp {shippingFee.toLocaleString('id-ID')}</span>
-                  </div>
-                  <div className="flex justify-between text-sm font-bold text-stone-900 pt-1.5 border-t border-stone-200">
+                  <div className="flex justify-between text-sm font-bold text-stone-900 pt-1 border-t border-stone-200">
                     <span>Total Pembayaran:</span>
                     <span className="text-[#963824] text-base font-extrabold">Rp {grandTotal.toLocaleString('id-ID')}</span>
                   </div>
@@ -2719,9 +3018,21 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                     href={checkoutWaLink}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold py-2.5 rounded-lg shadow-xs mt-1 touch-manipulation flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-center"
+                    onClick={(e) => {
+                      if (isCustomPhoneMode && !isCustomPhoneValid) {
+                        e.preventDefault();
+                        triggerToast('Mohon isi nomor WhatsApp pengrajin tujuan minimal 9 digit.');
+                      }
+                    }}
+                    className={`w-full text-white text-xs sm:text-sm font-semibold py-2.5 rounded-lg shadow-sm mt-1 touch-manipulation flex items-center justify-center gap-1.5 transition-colors text-center ${
+                      isCustomPhoneMode && !isCustomPhoneValid
+                        ? 'bg-stone-400 cursor-not-allowed'
+                        : 'bg-emerald-600 hover:bg-emerald-700 cursor-pointer'
+                    }`}
                   >
-                    <span>Kirim Pesanan ke WA {isCustomPhoneMode ? 'Pengrajin' : currentTargetArtisan.name.split(' ')[0]}</span>
+                    <span>
+                      Kirim Pesanan ke WA {isCustomPhoneMode ? (isCustomPhoneValid ? 'Tujuan' : '(Isi No. WA)') : getArtisanCallName(currentTargetArtisan.name)}
+                    </span>
                     <span>💬</span>
                   </a>
 
@@ -2744,27 +3055,37 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
           8. PRODUCT DETAIL MODAL (DENGAN PROFIL LENGKAP PENGRAJIN & DUAL VIEW FOTO)
       ======================================================== */}
       {selectedProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-stone-950/70 backdrop-blur-xs">
-          <div className="bg-white rounded-xl sm:rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-stone-200 relative max-h-[92vh] flex flex-col animate-scaleUp">
+        <div
+          onClick={() => {
+            setSelectedProduct(null);
+            setShowFieldPhoto(false);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-stone-950/70 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-xl sm:rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-stone-200 relative max-h-[92dvh] flex flex-col animate-scaleUp"
+          >
             <button
               onClick={() => {
                 setSelectedProduct(null);
                 setShowFieldPhoto(false);
               }}
+              aria-label="Tutup Detail Produk"
               className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-stone-900/80 hover:bg-stone-900 text-white flex items-center justify-center text-xs font-bold touch-manipulation"
             >
               ✕
             </button>
             <div className="relative h-52 sm:h-60 bg-stone-900 shrink-0 overflow-hidden group">
               <img
-                src={showFieldPhoto && selectedProduct.realPhoto ? selectedProduct.realPhoto : selectedProduct.image}
+                src={assetUrl(showFieldPhoto && selectedProduct.realPhoto ? selectedProduct.realPhoto : selectedProduct.image)}
                 alt={selectedProduct.name}
                 className="w-full h-full object-cover transition-all duration-300"
               />
 
               {/* Badge Tipe Foto */}
               <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm backdrop-blur-md ${
+                <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-sm backdrop-blur-md ${
                   showFieldPhoto
                     ? 'bg-emerald-600/90 text-white border border-emerald-400/40'
                     : 'bg-stone-900/80 text-amber-300 border border-amber-400/30'
@@ -2781,15 +3102,15 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                       {showFieldPhoto ? '📷' : '✨'}
                     </span>
                     <span className="truncate text-stone-200">
-                      {showFieldPhoto ? 'Foto observasi riset lapangan sanggar' : 'Visual studio kriya pencahayaan rapi'}
+                      {showFieldPhoto ? 'Dokumentasi sanggar' : 'Foto katalog'}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setShowFieldPhoto(!showFieldPhoto)}
-                    className="shrink-0 bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-[10px] sm:text-xs px-2.5 py-1 rounded-md transition-all shadow-xs touch-manipulation flex items-center gap-1 cursor-pointer"
+                    className="shrink-0 bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-[10px] sm:text-xs px-2.5 py-1 rounded-md transition-all shadow-sm touch-manipulation flex items-center gap-1 cursor-pointer whitespace-nowrap"
                   >
-                    <span>{showFieldPhoto ? 'Lihat Foto AI Studio' : 'Lihat Foto Asli Sanggar'}</span>
+                    <span>{showFieldPhoto ? 'Foto Studio AI' : 'Foto Asli Sanggar'}</span>
                     <span>⇄</span>
                   </button>
                 </div>
@@ -2805,9 +3126,9 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
               
               {/* Artisan Profile Card Inside Modal */}
               <div className="bg-amber-50/60 p-3 rounded-lg border border-amber-200 text-xs text-stone-700 mb-3 space-y-1">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="font-bold text-amber-950">Profil Pengrajin Pembuat:</span>
-                  <span className="text-[10px] bg-amber-100 text-amber-900 px-1.5 py-0.2 rounded font-semibold">
+                  <span className="text-[10px] bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded font-semibold">
                     {selectedProduct.origin}
                   </span>
                 </div>
@@ -2815,7 +3136,7 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                 <p className="text-[11px] text-stone-600">Spesifikasi: {selectedProduct.specs}</p>
               </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-stone-100">
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-stone-100">
                 <span className="text-base sm:text-lg font-bold text-[#963824]">
                   Rp {selectedProduct.price.toLocaleString('id-ID')}
                 </span>
@@ -2825,7 +3146,7 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                     setSelectedProduct(null);
                     setShowFieldPhoto(false);
                   }}
-                  className="bg-[#963824] hover:bg-[#7D2E1D] text-white text-xs font-semibold px-4 py-2 rounded-lg touch-manipulation"
+                  className="bg-[#963824] hover:bg-[#7D2E1D] text-white text-xs font-semibold px-4 py-2 rounded-lg touch-manipulation shadow-sm"
                 >
                   + Masukkan Keranjang
                 </button>
@@ -2836,30 +3157,77 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
       )}
 
       {/* ========================================================
-          9. VIDEO DOCUMENTARY MODAL
+          9. INTERACTIVE DOCUMENTARY MODAL
       ======================================================== */}
       {videoModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-stone-950/75 backdrop-blur-xs">
-          <div className="bg-white rounded-xl sm:rounded-2xl max-w-xl w-full p-4 sm:p-5 shadow-2xl border border-stone-200">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-xs sm:text-sm font-bold text-stone-900">Dokumenter Putaran Miring 35° Melikan</h3>
+        <div
+          onClick={() => setVideoModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-stone-950/75 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-xl sm:rounded-2xl max-w-xl w-full p-4 sm:p-5 shadow-2xl border border-stone-200 max-h-[92dvh] overflow-y-auto animate-scaleUp"
+          >
+            <div className="flex items-center justify-between mb-3 gap-2">
+              <div className="min-w-0">
+                <h3 className="text-xs sm:text-sm font-bold text-stone-900 truncate">
+                  Dokumenter Putaran Miring 35° Melikan
+                </h3>
+                <p className="text-[10px] text-stone-500">Arsip Etnosains Tim PkM UBSI 2026</p>
+              </div>
               <button
                 onClick={() => setVideoModalOpen(false)}
-                className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-stone-100 text-stone-500 hover:text-stone-900 text-xs font-bold touch-manipulation"
+                aria-label="Tutup Dokumenter"
+                className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-stone-100 text-stone-500 hover:text-stone-900 text-xs font-bold touch-manipulation shrink-0"
               >
                 ✕
               </button>
             </div>
-            <div className="rounded-lg overflow-hidden aspect-video bg-stone-900 relative flex items-center justify-center">
-              <img src="images/hero_putaran_miring.jpg" alt="Video Preview" className="w-full h-full object-cover opacity-75" />
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-white text-center p-4 bg-black/40">
-                <span className="w-12 h-12 rounded-full bg-[#963824] text-white flex items-center justify-center text-xl pl-0.5 shadow-md animate-pulse cursor-pointer">
-                  ▶
-                </span>
-                <p className="text-xs sm:text-sm font-bold mt-2">Tradisi Kriya Warisan Ki Depok Abad 15</p>
-                <p className="text-[10px] sm:text-[11px] text-stone-300">Dokumentasi Tim PkM UBSI 2026 - Sentra Melikan & Paseban</p>
-              </div>
-            </div>
+
+            {(() => {
+              const chapter = DOC_CHAPTERS[docChapterIdx] || DOC_CHAPTERS[0];
+              return (
+                <div>
+                  <div className="rounded-lg overflow-hidden aspect-video bg-stone-900 relative flex items-center justify-center">
+                    <img
+                      src={assetUrl(chapter.image)}
+                      alt={chapter.title}
+                      className="w-full h-full object-cover transition-all duration-300"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/30 flex flex-col justify-between p-3 sm:p-4 text-white">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-bold bg-[#963824] px-2 py-0.5 rounded">
+                          Bab {docChapterIdx + 1} / {DOC_CHAPTERS.length} • {chapter.tag}
+                        </span>
+                      </div>
+                      <div>
+                        <p className="text-xs sm:text-sm font-bold leading-snug">{chapter.title}</p>
+                        <p className="text-[11px] text-stone-200 mt-1 leading-relaxed">{chapter.caption}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Chapter switcher buttons */}
+                  <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    {DOC_CHAPTERS.map((ch, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setDocChapterIdx(idx)}
+                        className={`p-2 rounded-lg border text-left transition-all text-[10px] ${
+                          docChapterIdx === idx
+                            ? 'border-[#963824] bg-[#FAF4F2] text-[#963824] font-bold'
+                            : 'border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100'
+                        }`}
+                      >
+                        <span className="block font-bold">Bab {idx + 1}</span>
+                        <span className="line-clamp-1">{ch.title.replace(/^\d+\.\s*/, '')}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}
@@ -2868,12 +3236,12 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
           10. TOAST NOTIFICATION
       ======================================================== */}
       {toastMessage && (
-        <div className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:right-5 sm:bottom-5 z-50 bg-stone-900 text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow-lg flex items-center justify-between sm:justify-start gap-2 animate-bounce">
-          <div className="flex items-center gap-2">
-            <span className="text-emerald-400 font-bold">✓</span>
-            <span>{toastMessage}</span>
+        <div className="fixed top-3 inset-x-3 sm:top-auto sm:left-auto sm:right-5 sm:bottom-5 sm:max-w-sm z-[60] bg-stone-900 text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow-xl flex items-center justify-between gap-2 animate-fadeIn">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-emerald-400 font-bold shrink-0">✓</span>
+            <span className="leading-snug">{toastMessage}</span>
           </div>
-          <button onClick={() => setToastMessage(null)} className="text-stone-400 hover:text-white text-xs ml-2">
+          <button onClick={() => setToastMessage(null)} aria-label="Tutup notifikasi" className="text-stone-400 hover:text-white text-xs ml-2 shrink-0">
             ✕
           </button>
         </div>
@@ -2887,7 +3255,7 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 pb-6 border-b border-stone-100">
             <div>
               <img
-                src="images/logo-melikan.png"
+                src={assetUrl('images/logo-melikan.png')}
                 alt="Logo Sentra Melikan"
                 className="h-7 w-auto object-contain mb-2.5"
               />
