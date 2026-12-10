@@ -695,6 +695,142 @@ const PRODUCTS = [
     specs: 'Pot Putih Glossy Pilihan + Anggrek Segar + Wrapping Kertas & Pita + Kartu Ucapan Custom',
     desc: 'Paket hampers anggrek lengkap dalam pot gerabah pilihan Ita Gerabah Klaten. Warna bunga, ukuran pot, pita, dan tulisan kartu dapat di-custom sesuai kebutuhan kado atau acara.',
   },
+  {
+    id: 'prod-39',
+    name: 'Kendi Tiga Cerat Tradisional (Putri Gerabah Dua)',
+    category: 'Penyimpan Air & Kendi',
+    origin: 'Dusun Pagerjurang',
+    artisanId: 'artisan-wagino',
+    price: 75000,
+    rating: 4.9,
+    reviews: 28,
+    badge: 'Kendi Klasik 3 Cerat',
+    badgeColor: 'bg-amber-100 text-amber-900 border border-amber-200',
+    artisan: 'Bapak Wagino (Putri Gerabah Dua)',
+    image: 'images/wagino_kendi_tiga_cerat.jpg',
+    realPhoto: 'images/wagino_kendi_tiga_cerat.jpg',
+    specs: 'Lempung Bakar Halus • 3 Moncong / Cerat Simetris • Mahkota Tutup Bertingkat',
+    desc: 'Kendi tradisional bermahkota tutup bertingkat dengan 3 cerat simetris karya Bapak Wagino (Putri Gerabah Dua). Menyejukkan air minum secara alami dan estetik sebagai koleksi kriya.',
+  },
+  {
+    id: 'prod-40',
+    name: 'Teko Teh Gerabah Ukir Bunga Melikan',
+    category: 'Tableware & Minum',
+    origin: 'Dusun Pagerjurang',
+    artisanId: 'artisan-wagino',
+    price: 55000,
+    rating: 4.9,
+    reviews: 36,
+    badge: 'Ukir Tangan',
+    badgeColor: 'bg-teal-100 text-teal-900 border border-teal-200',
+    artisan: 'Bapak Wagino (Putri Gerabah Dua)',
+    image: 'images/wagino_teko_ukir_bunga.jpg',
+    realPhoto: 'images/wagino_teko_ukir_bunga.jpg',
+    specs: 'Tinggi ± 18 cm • Motif Ukir Bunga Tangan • Tutup Rapat & Pegangan Tebal',
+    desc: 'Teko seduh teh tanah liat dengan ukiran motif bunga timbul hasil pahatan tangan pengrajin Dusun Pagerjurang. Menjaga kehangatan seduhan teh tradisional lebih lama.',
+  },
+  {
+    id: 'prod-41',
+    name: 'Anglo Tungku Arang Ukir Daun (Set / Varian Ukuran)',
+    category: 'Dapur & Memasak',
+    origin: 'Dusun Pagerjurang',
+    artisanId: 'artisan-wagino',
+    price: 45000,
+    rating: 4.8,
+    reviews: 31,
+    badge: 'Tahan Bara Api',
+    badgeColor: 'bg-orange-100 text-orange-900 border border-orange-200',
+    artisan: 'Bapak Wagino (Putri Gerabah Dua)',
+    image: 'images/wagino_anglo_ukir.jpg',
+    realPhoto: 'images/wagino_anglo_ukir.jpg',
+    specs: 'Motif Sabuk Ukir Daun • Lubang Sirkulasi Udara Presisi • Tersedia Ukuran Besar & Kecil',
+    desc: 'Anglo kompor arang gerabah berukir daun dengan dudukan tiga kaki kokoh. Cocok untuk merebus jamu, bakaran, maupun sajian angkringan dan wedangan.',
+  },
+  {
+    id: 'prod-42',
+    name: 'Kendil Lempung Tutup Rapat (Jamu & Penyimpan Bumbu)',
+    category: 'Dapur & Memasak',
+    origin: 'Dusun Pagerjurang',
+    artisanId: 'artisan-wagino',
+    price: 38000,
+    rating: 4.9,
+    reviews: 44,
+    badge: 'Dapur Tradisional',
+    badgeColor: 'bg-emerald-100 text-emerald-900 border border-emerald-200',
+    artisan: 'Bapak Wagino (Putri Gerabah Dua)',
+    image: 'images/wagino_kendil_tutup.jpg',
+    realPhoto: 'images/wagino_kendil_tutup.jpg',
+    specs: 'Lempung Alami Tebal • Tutup Cembung Berknop • Tahan Panas Kompor',
+    desc: 'Kendil gerabah bertutup rapat karya Putri Gerabah Dua untuk merebus jamu herbal, gudeg, maupun menyimpan bumbu dapur tradisional dengan pori lempung alami.',
+  },
+  {
+    id: 'prod-43',
+    name: 'Pot & Lentera Gerabah Ukir Motif Daun Berlubang',
+    category: 'Pot & Lansekap Taman',
+    origin: 'Dusun Pagerjurang',
+    artisanId: 'artisan-wagino',
+    price: 42000,
+    rating: 4.9,
+    reviews: 27,
+    badge: 'Aerasi & Lentera',
+    badgeColor: 'bg-emerald-100 text-emerald-900 border border-emerald-200',
+    artisan: 'Bapak Wagino (Putri Gerabah Dua)',
+    image: 'images/wagino_pot_ukir_daun.jpg',
+    realPhoto: 'images/wagino_pot_ukir_daun.jpg',
+    specs: 'Lubang Aerasi Motif Daun • Bibir Lengkung Tebal • Cocok Pot Anggrek & Lentera',
+    desc: 'Wadah gerabah berlubang ukir daun yang memberi sirkulasi udara optimal untuk akar anggrek atau difungsikan sebagai cover lentera lilin taman bernuansa etnik.',
+  },
+  {
+    id: 'prod-44',
+    name: 'Pot & Lentera Gerabah Ukir Motif Bunga Matahari',
+    category: 'Dekorasi & Seni Kriya',
+    origin: 'Dusun Pagerjurang',
+    artisanId: 'artisan-wagino',
+    price: 45000,
+    rating: 4.9,
+    reviews: 25,
+    badge: 'Seni Ukir Kriya',
+    badgeColor: 'bg-amber-100 text-amber-900 border border-amber-200',
+    artisan: 'Bapak Wagino (Putri Gerabah Dua)',
+    image: 'images/wagino_pot_ukir_bunga.jpg',
+    realPhoto: 'images/wagino_pot_ukir_bunga.jpg',
+    specs: 'Ukiran Tembus Kelopak Bunga • Alas Kaki Rata Stabil • Finishing Bakar Alami',
+    desc: 'Karya dekorasi gerabah dengan pahatan kelopak bunga tembus pandang. Indah sebagai lentera taman, kap lampu kafe tematik, maupun pot tanaman hias indoor.',
+  },
+  {
+    id: 'prod-45',
+    name: 'Kuali Masak Kuping Ganda Tutup Rapat',
+    category: 'Dapur & Memasak',
+    origin: 'Dusun Pagerjurang',
+    artisanId: 'artisan-wagino',
+    price: 52000,
+    rating: 5.0,
+    reviews: 39,
+    badge: 'Tahan Api Kompor',
+    badgeColor: 'bg-orange-100 text-orange-900 border border-orange-200',
+    artisan: 'Bapak Wagino (Putri Gerabah Dua)',
+    image: 'images/wagino_kuali_kuping_tutup.jpg',
+    realPhoto: 'images/wagino_kuali_kuping_tutup.jpg',
+    specs: 'Pegangan Kuping Kanan-Kiri • Tutup Gerabah Cembung • Pemanasan Merata',
+    desc: 'Panci kuali tanah liat berpegangan kuping ganda lengkap dengan tutup rapat. Ideal untuk memasak sayur lodeh, garang asem, rawon, dan sajian hangat langsung di meja.',
+  },
+  {
+    id: 'prod-46',
+    name: 'Wajan Saji Kuping Terbuka + Tutup Tanah Liat',
+    category: 'Dapur & Memasak',
+    origin: 'Dusun Pagerjurang',
+    artisanId: 'artisan-wagino',
+    price: 48000,
+    rating: 4.9,
+    reviews: 33,
+    badge: 'Favorit Kuliner',
+    badgeColor: 'bg-orange-100 text-orange-900 border border-orange-200',
+    artisan: 'Bapak Wagino (Putri Gerabah Dua)',
+    image: 'images/wagino_wajan_kuping.jpg',
+    realPhoto: 'images/wagino_wajan_kuping.jpg',
+    specs: 'Mulut Lebar Kuping Ganda • Termasuk Tutup Gerabah • Food-Grade Alami',
+    desc: 'Wajan kuali bermulut lebar dengan dua pegangan kuping kokoh dan tutup cembung. Memudahkan menumis, menyangrai, maupun menyajikan lauk panas khas Nusantara.',
+  },
 ];
 
 // ==========================================
@@ -800,6 +936,23 @@ const ARTISANS = [
     capacity: '1.000+ pot & hampers / bulan',
     bio: 'Menyediakan pot gerabah putih glossy beragam ukuran (bulat, tapered, & list bibir) serta layanan Hampers Anggrek custom siap kirim untuk kado, ucapan selamat, maupun dekorasi.',
     productIds: ['prod-38', 'prod-33', 'prod-32', 'prod-31', 'prod-30', 'prod-37', 'prod-36', 'prod-35', 'prod-34'],
+    acceptCustom: true,
+    acceptEdukasi: true,
+  },
+  {
+    id: 'artisan-wagino',
+    name: 'Bapak Wagino',
+    workshop: 'Putri Gerabah Dua',
+    role: 'Pengrajin Kendi Tiga Cerat, Piranti Dapur & Ukir Gerabah',
+    dusun: 'Dusun Pagerjurang, Melikan',
+    dusunId: 'Dusun Pagerjurang',
+    address: 'Dusun Pagerjurang, Desa Melikan, Kec. Wedi, Kab. Klaten (Putri Gerabah Dua)',
+    phone: '',
+    avatar: 'images/artisan_bapak_wagino.jpg',
+    experience: 'Pengrajin Aktif Dusun Pagerjurang • Putri Gerabah Dua',
+    capacity: '1.200+ pcs / bulan',
+    bio: 'Menghasilkan kendi tiga cerat klasik, teko teh ukir bunga, anglo tungku berukir, kendil, pot lentera ukir tembus, hingga kuali & wajan kuping ganda khas Dusun Pagerjurang.',
+    productIds: ['prod-39', 'prod-40', 'prod-41', 'prod-42', 'prod-43', 'prod-44', 'prod-45', 'prod-46'],
     acceptCustom: true,
     acceptEdukasi: true,
   },
@@ -1931,15 +2084,19 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                         >
                           Lihat {artisan.productIds.length} Karya Kriya →
                         </button>
-                        <a
-                          href={`https://api.whatsapp.com/send?phone=${artisan.phone}&text=${encodeURIComponent(`Halo ${artisan.name} (${artisan.workshop}), saya ingin memesan kriya buatan Anda.`)}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="font-bold text-emerald-700 hover:underline flex items-center gap-1"
-                        >
-                          <span>Chat WA</span>
-                          <span>💬</span>
-                        </a>
+                        {artisan.phone ? (
+                          <a
+                            href={`https://api.whatsapp.com/send?phone=${artisan.phone}&text=${encodeURIComponent(`Halo ${artisan.name} (${artisan.workshop}), saya ingin memesan kriya buatan Anda.`)}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-bold text-emerald-700 hover:underline flex items-center gap-1"
+                          >
+                            <span>Chat WA</span>
+                            <span>💬</span>
+                          </a>
+                        ) : (
+                          <span className="text-[11px] font-semibold text-amber-700">WA Menunggu Input</span>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -2316,22 +2473,38 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                               📍 {artisan.address}
                             </p>
                             <p className="text-[11px] text-stone-500 mt-0.5">
-                              Kapasitas: <strong className="text-stone-700">{artisan.capacity}</strong> • WhatsApp: <strong className="text-stone-700 font-mono">+{artisan.phone}</strong>
+                              Kapasitas: <strong className="text-stone-700">{artisan.capacity}</strong> • WhatsApp: {artisan.phone ? <strong className="text-stone-700 font-mono">+{artisan.phone}</strong> : <strong className="text-amber-700">Belum diisi (Gunakan input manual)</strong>}
                             </p>
                           </div>
                         </div>
 
                         {/* Direct Action Buttons for this Artisan */}
                         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto shrink-0">
-                          <a
-                            href={`https://api.whatsapp.com/send?phone=${artisan.phone}&text=${encodeURIComponent(`Halo ${artisan.name} (${artisan.workshop}), saya ingin memesan kriya tanah liat langsung dari buatan Anda.`)}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow-sm flex items-center justify-center gap-1.5 touch-manipulation"
-                          >
-                            <span>Chat WhatsApp {getArtisanCallName(artisan.name)}</span>
-                            <span>💬</span>
-                          </a>
+                          {artisan.phone ? (
+                            <a
+                              href={`https://api.whatsapp.com/send?phone=${artisan.phone}&text=${encodeURIComponent(`Halo ${artisan.name} (${artisan.workshop}), saya ingin memesan kriya tanah liat langsung dari buatan Anda.`)}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow-sm flex items-center justify-center gap-1.5 touch-manipulation"
+                            >
+                              <span>Chat WhatsApp {getArtisanCallName(artisan.name)}</span>
+                              <span>💬</span>
+                            </a>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedArtisanId(artisan.id);
+                                setIsCustomPhoneMode(true);
+                                setIsCartOpen(true);
+                                triggerToast(`Masukkan nomor WhatsApp ${artisan.name} secara manual di keranjang.`);
+                              }}
+                              className="bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow-sm flex items-center justify-center gap-1.5 touch-manipulation"
+                            >
+                              <span>Input WA {getArtisanCallName(artisan.name)}</span>
+                              <span>✏️</span>
+                            </button>
+                          )}
                           <button
                             onClick={() => {
                               setSelectedArtisanId(artisan.id);
@@ -3122,7 +3295,7 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                       >
                         {ARTISANS.map((artisan) => (
                           <option key={artisan.id} value={artisan.id}>
-                            {artisan.name} ({artisan.workshop}) - 0{artisan.phone.substring(2)}
+                            {artisan.name} ({artisan.workshop}) - {artisan.phone ? `0${artisan.phone.substring(2)}` : 'Nomor WA belum diisi'}
                           </option>
                         ))}
                         <option value="custom">✏️ Masukkan Nomor WhatsApp Pengrajin Lainnya (Ketik Sendiri)</option>
@@ -3157,8 +3330,12 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                             <p className="font-bold text-stone-900 truncate">{currentTargetArtisan.name}</p>
                             <p className="text-stone-500 truncate">{currentTargetArtisan.workshop} • {currentTargetArtisan.dusun}</p>
                           </div>
-                          <span className="font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 shrink-0">
-                            +{currentTargetArtisan.phone}
+                          <span className={`font-mono font-bold px-2 py-0.5 rounded border shrink-0 ${
+                            currentTargetArtisan.phone
+                              ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                              : 'text-amber-800 bg-amber-50 border-amber-200'
+                          }`}>
+                            {currentTargetArtisan.phone ? `+${currentTargetArtisan.phone}` : 'Nomor WA belum diisi'}
                           </span>
                         </div>
                       )}

@@ -1,0 +1,1 @@
+import{j as o}from"./app-3dd74a50.js";import{a as t}from"./assetUrl-c4472168.js";function i(a){return o.jsx("img",{src:t("images/logo-melikan.png"),alt:"Sentra Melikan Logo",...a,className:`object-contain ${a.className||"h-12 w-auto"}`})}export{i as A};
