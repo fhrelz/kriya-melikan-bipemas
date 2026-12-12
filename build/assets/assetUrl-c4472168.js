@@ -1,0 +1,1 @@
+function o(r){var n;const t=String(r||"").replace(/^\/+/,"");if(typeof document<"u"){const e=(n=document.querySelector("base"))==null?void 0:n.getAttribute("href");if(e)return`${e.endsWith("/")?e:`${e}/`}${t}`}return`/${t}`}export{o as a};
