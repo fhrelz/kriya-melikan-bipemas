@@ -1235,6 +1235,60 @@ const DUSUN_DATA = [
   },
 ];
 
+// ==========================================
+// TIM PELAKSANA PKM BIPEMAS 2026 (UBSI)
+// ==========================================
+const PKM_TEAM = [
+  {
+    id: 'maria',
+    name: 'Maria Atik Sunarti Ekowati, S.T., M.Kom',
+    role: 'Ketua Tim',
+    isLeader: true,
+    nim: null,
+    image: 'images/tim/maria.jpeg',
+  },
+  {
+    id: 'budi',
+    name: 'Budi Al-Amin, MM',
+    role: 'Anggota',
+    isLeader: false,
+    nim: null,
+    image: 'images/tim/budi.jpeg',
+  },
+  {
+    id: 'fahrel',
+    name: 'Muhammad Fahrel Yuliyanto',
+    role: 'Anggota',
+    isLeader: false,
+    nim: '19240513',
+    image: 'images/tim/FOTO ID CARD Muh Fahrel Y (4x6).png',
+  },
+  {
+    id: 'oktavian',
+    name: 'Oktavian Ramadhani',
+    role: 'Anggota',
+    isLeader: false,
+    nim: '19240388',
+    image: 'images/tim/okta.jpeg',
+  },
+  {
+    id: 'aliya',
+    name: 'Aliya Safira Rais',
+    role: 'Anggota',
+    isLeader: false,
+    nim: '19242235',
+    image: 'images/tim/aliya.jpeg',
+  },
+  {
+    id: 'ahnaf',
+    name: 'Ahnaf Ogy Pratista',
+    role: 'Anggota',
+    isLeader: false,
+    nim: '19241601',
+    image: 'images/tim/oghy.jpeg',
+  },
+];
+
 const WORKSHOPS = [
   {
     id: 'maestro',
@@ -2399,6 +2453,60 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                     </div>
                   </div>
                 ))}
+              </div>
+            </section>
+
+            {/* TIM PELAKSANA PKM BIPEMAS 2026 */}
+            <section id="tim-pelaksana" className="bg-stone-100/70 border-t border-stone-200 py-8 sm:py-10">
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-5 sm:mb-6">
+                  <div>
+                    <span className="text-[11px] font-bold text-[#963824] uppercase tracking-wider">
+                      Pengabdian Kemitraan Masyarakat • Hibah BIPEMAS 2026
+                    </span>
+                    <h2 className="text-lg sm:text-xl font-bold text-stone-900 mt-0.5">
+                      Tim Pelaksana &amp; Pengembang UBSI
+                    </h2>
+                    <p className="text-xs text-stone-600 mt-1">
+                      Struktur tim pelaksana program digitalisasi Sentra Gerabah Melikan &amp; Paseban.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+                  {PKM_TEAM.map((member) => (
+                    <div
+                      key={member.id}
+                      className={`bg-white rounded-xl border ${member.isLeader ? 'border-[#963824]/40 ring-1 ring-[#963824]/15' : 'border-stone-200'} p-3 shadow-sm flex flex-col items-center text-center`}
+                    >
+                      <div className="w-full aspect-[3/4] rounded-lg overflow-hidden bg-stone-100 mb-2.5 border border-stone-200">
+                        <img
+                          src={assetUrl(encodeURI(member.image))}
+                          alt={member.name}
+                          loading="lazy"
+                          className="w-full h-full object-cover object-top"
+                        />
+                      </div>
+                      <span
+                        className={`inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full mb-1.5 ${
+                          member.isLeader
+                            ? 'bg-[#963824] text-white'
+                            : 'bg-stone-100 text-stone-700 border border-stone-200'
+                        }`}
+                      >
+                        {member.role}
+                      </span>
+                      <h3 className="text-xs font-bold text-stone-900 leading-snug">
+                        {member.name}
+                      </h3>
+                      {member.nim && (
+                        <p className="text-[11px] text-stone-500 mt-0.5 font-medium">
+                          NIM {member.nim}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
             </section>
 
