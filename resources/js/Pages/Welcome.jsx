@@ -2465,7 +2465,7 @@ Mohon konfirmasi ketersediaan barang dan jadwal pengiriman via ekspedisi tersebu
                       Pengabdian Kemitraan Masyarakat • Hibah BIPEMAS 2026
                     </span>
                     <h2 className="text-lg sm:text-xl font-bold text-stone-900 mt-0.5">
-                      Tim Pelaksana &amp; Pengembang UBSI
+                      Pelaksanaan Pengabdian pada Masyarakat, Program Kemitraan Masyarakat, UBSI. Hibah BIPEMAS 2026
                     </h2>
                     <p className="text-xs text-stone-600 mt-1">
                       Struktur tim pelaksana program digitalisasi Sentra Gerabah Melikan &amp; Paseban.
